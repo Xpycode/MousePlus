@@ -4,6 +4,32 @@ This file tracks the WHY behind technical and design decisions.
 
 ---
 
+## 2026-11-13 - Pause permission probes while the console session is inactive (N4)
+
+**Context:** Wave 4 review note N4: during fast user switching a probe might fail although
+permission is intact. Each failure would trigger a loss and a relaunch, at most once per 60 s.
+The user first chose "declare loss only when the probe **and** the trust read fail". That was
+withdrawn before implementation because the trust-read poll already declares loss alone. The
+rule would have left the probes able to fire only in cases the poll already covers, so a removed
+Accessibility entry with a stale-true `AXIsProcessTrusted` would go undetected, which the plan
+requires to be caught.
+
+**Decision (user):**
+- Backstop and TCC-notification probes are skipped while this user's console session is
+  inactive, and one probe runs on reactivation.
+- The trust-read poll, fault-routed `requestProbe` calls and the probe deadline are unchanged.
+- The session state comes from NSWorkspace session notifications plus a live
+  `CGSessionCopyCurrentDictionary` read on each backstop tick, so a lost notification heals
+  within one interval.
+
+**Consequences:**
+- Whether probes actually fail while switched out, and whether the notifications reach a
+  menu-bar app, is unverified OS behaviour.
+- While switched out, a removed entry is caught only by the trust read or a tap fault, until
+  the user returns.
+
+---
+
 ## 2026-11-13 - Self-relaunch when the Accessibility-type permission is lost at runtime
 
 **Context:** On November 13 the user revoked the permission while MousePlus ran; the HUD stranded

@@ -38,13 +38,18 @@
   line pointing to Restart. Raised by the permission-loss R5 review on 2026-11-13
   ([report](plans/permission-loss-wave4-report.md)). New UI: needs the UI-change protocol and approval.
 
+- [ ] Permission-loss deferred notes (R6, 2026-11-13): N1, start trust monitoring at the end of
+  launch, not only on configuration apply; N6, `synchronize()` before terminate. Also review note
+  4: make the probe's sealed check atomic with tap creation (lock-protected flag read in
+  `probeNow`). All low priority; see the [plan](plans/permission-loss-implementation.md#wave-5--r6-2026-11-13-m1-max).
+
 Color-well remediation moved into the active plan as R2 on 2026-11-07;
 automated checks and November 7 live confirmation passed; onboarding E1 remains separate.
 
 ## Active plan
 
-[Permission-loss remediation, revision 2](plans/permission-loss-implementation.md): R0–R5 done,
-G1 passed; R6 ready. Plan owns status/evidence. Original onboarding E1 below remains failed/open;
+[Permission-loss remediation, revision 2](plans/permission-loss-implementation.md): R0–R6 done
+(7/7), G1 passed; E1 open (user-operated acceptance). Plan owns status/evidence. Original onboarding E1 below remains failed/open;
 its historical checkbox is retained, not counted as remediation progress.
 
 ## Current Sprint

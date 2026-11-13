@@ -1,8 +1,8 @@
 # Permission-loss remediation — Implementation Plan (revision 2)
 
 **Created:** 2026-11-13. **Revised:** 2026-11-13 after plan review.
-**Status:** Executing — Waves 1–4 (R0–R5) complete 2026-11-13; G1 passed; Wave 5 (R6) ready.
-**Progress:** 6/7 implementation and verification tasks complete; external acceptance E1 open.
+**Status:** Implementation complete — Waves 1–5 (R0–R6) complete 2026-11-13; G1 passed; E1 open.
+**Progress:** 7/7 implementation and verification tasks complete; external acceptance E1 open.
 **Task states:** unchecked = pending unless a gate is named. This plan owns task status/evidence.
 Revision 1 (latch until manual restart, tasks P1–P7) is retained unchanged as
 [permission-loss-implementation.v1-superseded.md](permission-loss-implementation.v1-superseded.md).
@@ -196,7 +196,9 @@ Interfaces fixed before dispatch:
 
 ### Wave 5 — close implementation evidence
 
-- [ ] **R6: Resolve findings and prepare bounded handoff**
+- [x] **R6: Resolve findings and prepare bounded handoff** — done 2026-11-13
+  ([execution log](#wave-5--r6-2026-11-13-m1-max)); implemented and fake-validated, not verified
+  under real revocation
   - Depends on: R4, R5. External gates: none.
   - Owns: serial corrective edits to earlier task files, final evidence and tracking.
   - Success: material findings resolved and affected checks rerun; artifact identity and exact
@@ -208,8 +210,12 @@ Interfaces fixed before dispatch:
     - S3: extract a seam. The four AppDelegate latch-guard decisions move into a small,
       harness-loadable type that AppDelegate consults, and latched-only tests run headless.
       No app-hosted tests.
-    - N4: the backstop and notification paths declare loss only when the probe fails **and**
-      the trust read is false. Fault-routed paths stay probe-only. Add `RuntimeTrustMonitorTests`.
+    - N4 (**revised by the user the same day**): backstop and notification probes pause while
+      the console session is inactive (fast user switching), and one probe runs on
+      reactivation. The trust-read poll, requested (fault-routed) probes and the deadline rule
+      are unchanged. The first choice, "probe **and** trust read must fail", was withdrawn
+      before implementation. It would have disabled stale-true removal detection, which the
+      acceptance criteria require. The coordinator's recommendation had missed that conflict.
     - N3, N5, N7: include. N1, N6: deferred. N2: leave as is.
 
 ## Gates and external acceptance
@@ -229,7 +235,9 @@ Interfaces fixed before dispatch:
   - Depends on: R6; requires separately authorized user-operated acceptance.
   - Part A, proposed, no toggles: launch with permission already ON, one mouse and one keyboard
     invocation and dismissal, one cancelled recording, Settings and Quit. Stop on the first
-    abnormal input response.
+    abnormal input response. Since R6, normal tap stops rely on `CFMachPortInvalidate` alone
+    (no disable call), so the cancelled recording and Quit also check that typing and clicking
+    stay normal afterwards.
   - Part B, **not authorized under the current no-toggle limit**: one revocation with the fix in
     place. If the limit is ever lifted, the safe shape is the test account, an SSH session open
     from the other Mac, and a timed kill of the app armed before the toggle; one report states
@@ -257,6 +265,64 @@ Interfaces fixed before dispatch:
 - The relaunch shows the system permission prompt, as any untrusted launch does.
 
 ## Execution log
+
+### Wave 5 — R6 (2026-11-13, M1 Max)
+
+- **Assignment:** four fresh-context developer agents, one per disjoint file group, in the shared
+  checkout. Each used its own `build/r6-*` scratch directory; git worktrees were not used because
+  Syncthing would carry them to the other Mac. Agent groups:
+  - S1 and N7: tap layer;
+  - S2: coordinator;
+  - S3: seam, AppDelegate and manifest;
+  - N4, N3 and N5: trust monitor, dispatched after the N4 correction.
+
+  The coordinator integrated, ran the full suite and build, and obtained one independent
+  read-only review.
+- **N4 correction:** the first choice ("probe and trust read must fail") conflicted with
+  stale-true removal detection. It was withdrawn and the user re-decided before dispatch; see
+  [decisions](../decisions.md).
+- **Changes:**
+  - **S1:** tap teardown issues no `tapEnable(false)` at all. Invalidation alone destroys the
+    tap, so a wedged WindowServer call cannot leave a later tap live. Owners' normal `stop()`
+    follows the same rule.
+  - **S2:**
+    - Flush has a 5 s deadline and launch a 15 s deadline; expiry suspends.
+    - The relaunch timestamp is restored only on a definite failure; a timeout keeps it
+      consumed. This changes the proposed S2 detail, per review note 3.
+    - A late launch success terminates, so two instances never keep running. A late flush is
+      ignored.
+  - **S3:** `RuntimeArmingGate` holds the four AppDelegate latch guards, tested against a real
+    latched coordinator. A source tripwire requires every AppDelegate arming entry point to sit
+    inside a gate call; an injected ungated call fails it.
+  - **N4:** backstop and notification probes pause while the console session is inactive. The
+    backstop re-reads live state (`CGSessionCopyCurrentDictionary`) so a lost notification
+    heals within one interval.
+  - **N3:** an immediate trust read on each TCC notification.
+  - **N5:** no probe tap once the registry is sealed.
+  - **N7:** tap callbacks bind their handler before calling it.
+- **Validation:**
+  - `scripts/test-input-safety.sh --all` → exit 0, `Executed 143 tests, with 0 failures` (15
+    suites). Logs: `build/wave5/harness-all-2.log`; coordinator suite alone 30/30.
+  - `xcodebuild … -configuration Debug -derivedDataPath build/wave5-build-check build` →
+    `BUILD SUCCEEDED`, no warnings in touched files.
+  - Artifact `build/wave5-build-check/Build/Products/Debug/MousePlus.app` 0.1.0 (1). Executable
+    SHA-256 `479263211b99dfc5869e92de2fa1de76461a405c975b40f08d734f4afd26dd0f`, Developer ID
+    FDMSRXXN73, built 15:52. Not launched.
+- **Review (independent, read-only):**
+  - No blocker. The `withDeadline` single resume, synchronous teardown, stale-true detection
+    while the session is active and AppDelegate non-latched equivalence were all checked clean.
+  - Fixed: two should-fix test gaps (a vacuous monitoring test; gate wiring untested) and
+    notes 3 (timestamp on timeout) and 6 (registry test assertion).
+  - Recorded, not fixed:
+    - note 4: the sealed check before a probe is check-then-act across a thread hop. Low
+      impact: the probe tap is never attached and is invalidated at once.
+    - note 5: invalidation-only teardown is unverified on hardware. Folded into E1 Part A.
+    - note 7: the trust tick can stop the notification source re-entrantly; safe.
+- **Commits:** `9db6bee` (R6), `d4fcb25` (review fixes) and this record. Not pushed.
+- **Scope of evidence:** fakes and build only. Neither this plan's E1 nor onboarding E1 is
+  passed. Deferred: N1, N6; N2 left as is.
+- **Next:** E1 Part A (user-operated, no toggles) once the user authorizes it. Part B stays
+  unauthorized under the no-toggle limit.
 
 ### Wave 4 — R4, R5 (2026-11-13, M1 Max)
 
