@@ -10,8 +10,8 @@ This file tracks the WHY behind technical and design decisions.
 an explicit acceptance of residual risk on fake evidence.
 
 **Decision (user):** authorize Part B: exactly one Accessibility toggle OFF, on a separate
-standard test account, with an SSH session open from the other Mac and a timed kill armed
-before the toggle. The daily account's grant is not touched. TCC resets, repeated revocations
+standard test account, with a timed kill armed before the toggle. The other Mac is not
+available for SSH, so the timer runs locally in the test account and needs no input to fire. The daily account's grant is not touched. TCC resets, repeated revocations
 and other toggle tests remain outside the limit.
 
 **Consequences:** if the fix fails, input in the test session can hang until the timed kill

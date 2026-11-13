@@ -1,7 +1,8 @@
 #!/bin/bash
 # MousePlus permission-loss E1 Part B: kill timer.
-# Run over SSH from the other Mac, as the admin account, BEFORE the toggle:
-#   sudo /Users/Shared/MousePlus-E1B/guard.sh <test-account-short-name> [seconds]
+# Run in Terminal in the test account, right BEFORE the toggle:
+#   /Users/Shared/MousePlus-E1B/guard.sh <test-account-short-name> [seconds]
+# (Needs sudo only when ending another account's app.)
 # Logs MousePlus PIDs for that account every second (a relaunch shows as a PID change).
 # Ends the app at the deadline, or immediately when you press Return.
 set -u
@@ -13,13 +14,17 @@ LOG=/Users/Shared/MousePlus-E1B/guard-$(date +%Y%m%d-%H%M%S).log
 say() { echo "$(date '+%H:%M:%S') $*" | tee -a "$LOG"; }
 pids() { pgrep -u "$TARGET" -x MousePlus | tr '\n' ' ' | sed 's/ $//'; }
 
-say "armed for $TARGET, deadline ${LIMIT}s. Toggle MousePlus OFF now. Press Return to end the app early."
+say "armed for $TARGET, deadline ${LIMIT}s. Toggle MousePlus OFF now. The app is ended at the deadline (or press Return in this window)."
 start=$(date +%s); last="__start__"
 while :; do
     cur=$(pids)
     if [ "$cur" != "$last" ]; then say "MousePlus PIDs: ${cur:-none}"; last=$cur; fi
     if [ $(( $(date +%s) - start )) -ge "$LIMIT" ]; then say "deadline reached"; break; fi
-    if read -t 1 -r _; then say "Return pressed: ending now"; break; fi
+    if [ -t 0 ]; then
+        if read -t 1 -r _; then say "Return pressed: ending now"; break; fi
+    else
+        sleep 1
+    fi
 done
 
 victims=$(pids)
