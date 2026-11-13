@@ -40,6 +40,9 @@ final class RuntimeSafetyCoordinator {
         var terminate: () -> Void
         /// Re-enables the trigger taps after a probe confirmed access is intact.
         var resumeTaps: () -> Void
+        /// Deadline timer for flush and launch. Injected so tests expire deadlines
+        /// without waiting; the default is a cancellable real sleep.
+        var sleep: (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
     }
 
     enum State: Equatable {
@@ -53,6 +56,15 @@ final class RuntimeSafetyCoordinator {
     static let relaunchWindow: TimeInterval = 60
     static let burstWindow: TimeInterval = 10
     static let burstLimit = 3
+    /// A settings flush is a local write that normally takes milliseconds; 5 s covers a
+    /// loaded disk while keeping a stuck completion from holding the process in
+    /// `.relaunching` for long.
+    static let flushDeadline: TimeInterval = 5
+    /// `openApplication` for our own bundle can pay a cold launch (code-signature
+    /// validation, Gatekeeper) on a busy machine; 15 s is well above that and well
+    /// under `relaunchWindow`, so a timed-out attempt is settled before the next
+    /// window could matter.
+    static let launchDeadline: TimeInterval = 15
     static let lastRelaunchKey = "RuntimeSafety.lastSafetyRelaunchAt"
 
     private static let log = Logger(subsystem: "com.xpycode.MousePlus", category: "RuntimeSafety")
@@ -114,7 +126,17 @@ final class RuntimeSafetyCoordinator {
     private func relaunchAfterLoss() async {
         // A rate-limited loss still flushes: taps are already gone, and settings
         // edited just before the loss must not be stranded in a suspended process.
-        guard await effects.flush() else {
+        let effects = self.effects
+        // A flush that completes after its deadline is ignored: the process is already
+        // suspended and resuming the relaunch from there would act on a stale decision.
+        let flushed = await withDeadline(Self.flushDeadline, { await effects.flush() }, late: { _ in
+            Self.log.error("late flush completion ignored after deadline")
+        })
+        guard let flushed else {
+            suspend(decision: "flush-timeout")
+            return
+        }
+        guard flushed else {
             suspend(decision: "flush-failed")
             return
         }
@@ -126,15 +148,61 @@ final class RuntimeSafetyCoordinator {
         // Written before launching so the new instance sees it.
         let previous = defaults.object(forKey: Self.lastRelaunchKey)
         defaults.set(now.timeIntervalSince1970, forKey: Self.lastRelaunchKey)
-        guard await effects.launch() else {
-            // No new instance exists, so this attempt must not consume the window.
+        // A launch that succeeds after its deadline means a second instance now exists.
+        // This process is already suspended (no taps, no UI role), so keeping it alive
+        // would leave two menu-bar apps; it terminates, as it would have on time. The
+        // attempt did happen, so the timestamp is re-armed for rate limiting.
+        let launched = await withDeadline(Self.launchDeadline, { await effects.launch() }, late: { [weak self] ok in
+            guard let self, ok else {
+                Self.log.error("late launch failure ignored after deadline")
+                return
+            }
+            Self.log.error("late launch success after deadline; terminating to avoid two instances")
+            self.defaults.set(now.timeIntervalSince1970, forKey: Self.lastRelaunchKey)
+            self.effects.terminate()
+        })
+        guard launched == true else {
+            // No new instance exists (as far as known), so this attempt must not
+            // consume the window.
             if let previous { defaults.set(previous, forKey: Self.lastRelaunchKey) }
             else { defaults.removeObject(forKey: Self.lastRelaunchKey) }
-            suspend(decision: "launch-failed")
+            suspend(decision: launched == nil ? "launch-timeout" : "launch-failed")
             return
         }
         Self.log.error("relaunch decision: relaunch")
         effects.terminate()
+    }
+
+    /// Runs `operation` against an injected-clock deadline. Returns its result, or nil
+    /// if the deadline expired first. Unstructured tasks, not a task group: the
+    /// operation may never resume, and a group would wait on it forever. `late`
+    /// receives a result that arrives after expiry.
+    private func withDeadline<T>(
+        _ seconds: TimeInterval,
+        _ operation: @escaping @MainActor () async -> T,
+        late: @escaping @MainActor (T) -> Void
+    ) async -> T? {
+        let sleep = effects.sleep
+        return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
+            var settled = false
+            var timer: Task<Void, Never>?
+            Task { @MainActor in
+                let result = await operation()
+                if settled {
+                    late(result)
+                } else {
+                    settled = true
+                    timer?.cancel()
+                    continuation.resume(returning: result)
+                }
+            }
+            timer = Task { @MainActor in
+                await sleep(seconds)
+                guard !Task.isCancelled, !settled else { return }
+                settled = true
+                continuation.resume(returning: nil)
+            }
+        }
     }
 
     private func suspend(decision: String) {

@@ -38,6 +38,14 @@ private final class Harness {
     /// When true, flush suspends until `releaseFlush()`.
     var holdFlush = false
     private var heldFlush: CheckedContinuation<Void, Never>?
+    /// When true, launch suspends until `releaseLaunch(_:)`.
+    var holdLaunch = false
+    private var heldLaunch: CheckedContinuation<Bool, Never>?
+    /// When true, deadline timers suspend until `expireDeadlines()`; otherwise they
+    /// never fire.
+    var manualDeadlines = false
+    private(set) var deadlineRequests: [TimeInterval] = []
+    private var heldDeadlines: [CheckedContinuation<Void, Never>] = []
     var resumeCount = 0
     var onStopTriggerServices: () -> Void = {}
     var onTeardownRecorders: () -> Void = {}
@@ -54,9 +62,21 @@ private final class Harness {
                 if holdFlush { await withCheckedContinuation { heldFlush = $0 } }
                 return flushResult
             },
-            launch: { [unowned self] in events.append("launch"); return launchResult },
+            launch: { [unowned self] in
+                events.append("launch")
+                if holdLaunch { return await withCheckedContinuation { heldLaunch = $0 } }
+                return launchResult
+            },
             terminate: { [unowned self] in events.append("terminate") },
-            resumeTaps: { [unowned self] in events.append("resume"); resumeCount += 1 }
+            resumeTaps: { [unowned self] in events.append("resume"); resumeCount += 1 },
+            sleep: { [unowned self] seconds in
+                deadlineRequests.append(seconds)
+                if manualDeadlines {
+                    await withCheckedContinuation { heldDeadlines.append($0) }
+                } else {
+                    try? await Task.sleep(for: .seconds(3600))
+                }
+            }
         ),
         clock: { [unowned self] in clock.now },
         defaults: defaults
@@ -67,6 +87,11 @@ private final class Harness {
     }
 
     func releaseFlush() { heldFlush?.resume(); heldFlush = nil }
+    func releaseLaunch(_ result: Bool) { heldLaunch?.resume(returning: result); heldLaunch = nil }
+    func expireDeadlines() { let held = heldDeadlines; heldDeadlines = []; held.forEach { $0.resume() } }
+    func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<1000 where !condition() { await Task.yield() }
+    }
     func finish() async { await coordinator.lossTask?.value }
     func tearDown() { defaults.removePersistentDomain(forName: suiteName) }
     func index(of event: String) -> Int? { events.firstIndex(of: event) }
@@ -83,6 +108,11 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
 
     @MainActor
     override func tearDown() async throws {
+        harness.expireDeadlines()
+        harness.releaseFlush()
+        harness.releaseLaunch(false)
+        // Let released fakes finish before the harness (captured unowned) goes away.
+        for _ in 0..<50 { await Task.yield() }
         harness.tearDown()
         harness = nil
         KeystrokeCaptureRecorder.teardownAllLive()
@@ -189,7 +219,7 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
         h.holdFlush = true
         h.coordinator.startMonitoring()
         h.sensor.fireLoss()
-        await Task.yield()
+        await h.waitUntil { h.index(of: "flush") != nil }
         XCTAssertNotNil(h.index(of: "flush"))
 
         h.coordinator.handleLoss(cause: "second")
@@ -264,6 +294,114 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
         XCTAssertEqual(h.events, syncEffects + ["flush", "launch"])
         XCTAssertEqual(h.coordinator.state, .suspended)
         XCTAssertNil(h.storedTimestamp)
+    }
+
+    // MARK: Deadlines
+
+    @MainActor
+    func testFlushThatNeverCompletesSuspendsAtDeadline() async {
+        let h = harness!
+        h.holdFlush = true
+        h.manualDeadlines = true
+        h.coordinator.handleLoss(cause: "test")
+        await h.waitUntil { !h.deadlineRequests.isEmpty }
+        XCTAssertEqual(h.deadlineRequests, [RuntimeSafetyCoordinator.flushDeadline])
+        XCTAssertEqual(h.coordinator.state, .relaunching)
+
+        h.expireDeadlines()
+        await h.finish()
+        XCTAssertEqual(h.coordinator.state, .suspended)
+        XCTAssertEqual(h.events, syncEffects + ["flush"])
+        XCTAssertNil(h.storedTimestamp)
+    }
+
+    @MainActor
+    func testLateFlushCompletionAfterDeadlineDoesNotResumeRelaunch() async {
+        let h = harness!
+        h.holdFlush = true
+        h.manualDeadlines = true
+        h.coordinator.handleLoss(cause: "test")
+        await h.waitUntil { !h.deadlineRequests.isEmpty }
+        h.expireDeadlines()
+        await h.finish()
+
+        h.releaseFlush()
+        for _ in 0..<20 { await Task.yield() }
+        XCTAssertEqual(h.coordinator.state, .suspended)
+        XCTAssertEqual(h.events, syncEffects + ["flush"], "no launch, no terminate")
+        XCTAssertNil(h.storedTimestamp)
+        XCTAssertEqual(h.resumeCount, 0)
+    }
+
+    @MainActor
+    func testLaunchThatNeverCompletesSuspendsAndRestoresTimestamp() async {
+        let h = harness!
+        let previous = h.clock.now.timeIntervalSince1970 - 120
+        h.defaults.set(previous, forKey: RuntimeSafetyCoordinator.lastRelaunchKey)
+        h.holdLaunch = true
+        h.manualDeadlines = true
+        h.coordinator.handleLoss(cause: "test")
+        await h.waitUntil { h.index(of: "launch") != nil && h.deadlineRequests.count >= 2 }
+        XCTAssertEqual(h.deadlineRequests.last, RuntimeSafetyCoordinator.launchDeadline)
+        XCTAssertEqual(h.storedTimestamp, h.clock.now.timeIntervalSince1970, "written before launching")
+
+        h.expireDeadlines()
+        await h.finish()
+        XCTAssertEqual(h.coordinator.state, .suspended)
+        XCTAssertEqual(h.storedTimestamp, previous)
+        XCTAssertFalse(h.events.contains("terminate"))
+        XCTAssertEqual(h.events.filter { $0 == "teardownTaps" }.count, 1)
+    }
+
+    @MainActor
+    func testLaunchTimeoutWithNoPreviousTimestampRemovesIt() async {
+        let h = harness!
+        h.holdLaunch = true
+        h.manualDeadlines = true
+        h.coordinator.handleLoss(cause: "test")
+        await h.waitUntil { h.index(of: "launch") != nil && h.deadlineRequests.count >= 2 }
+        h.expireDeadlines()
+        await h.finish()
+        XCTAssertEqual(h.coordinator.state, .suspended)
+        XCTAssertNil(h.storedTimestamp)
+    }
+
+    @MainActor
+    func testLateLaunchSuccessAfterDeadlineTerminatesAndRearmsWindow() async {
+        let h = harness!
+        h.holdLaunch = true
+        h.manualDeadlines = true
+        h.coordinator.handleLoss(cause: "test")
+        await h.waitUntil { h.index(of: "launch") != nil && h.deadlineRequests.count >= 2 }
+        h.expireDeadlines()
+        await h.finish()
+        XCTAssertNil(h.storedTimestamp)
+        XCTAssertFalse(h.events.contains("terminate"))
+
+        h.releaseLaunch(true)
+        await h.waitUntil { h.events.contains("terminate") }
+        XCTAssertEqual(h.events.filter { $0 == "terminate" }.count, 1)
+        XCTAssertEqual(h.storedTimestamp, h.clock.now.timeIntervalSince1970)
+        XCTAssertEqual(h.coordinator.state, .suspended)
+        XCTAssertEqual(h.resumeCount, 0)
+    }
+
+    @MainActor
+    func testLateLaunchFailureAfterDeadlineStaysSuspendedWithoutTerminate() async {
+        let h = harness!
+        h.holdLaunch = true
+        h.manualDeadlines = true
+        h.coordinator.handleLoss(cause: "test")
+        await h.waitUntil { h.index(of: "launch") != nil && h.deadlineRequests.count >= 2 }
+        h.expireDeadlines()
+        await h.finish()
+
+        h.releaseLaunch(false)
+        for _ in 0..<20 { await Task.yield() }
+        XCTAssertEqual(h.coordinator.state, .suspended)
+        XCTAssertFalse(h.events.contains("terminate"))
+        XCTAssertNil(h.storedTimestamp)
+        XCTAssertEqual(h.resumeCount, 0)
     }
 
     // MARK: Latched state

@@ -14,7 +14,9 @@ private let mouseTriggerTapCallback: CGEventTapCallBack = { _, type, event, cont
     return MainActor.assumeIsolated {
         let tap = Unmanaged<SystemMouseButtonTriggerTap>
             .fromOpaque(context).takeUnretainedValue()
-        return tap.handler?(type, event) == true ? nil : Unmanaged.passUnretained(event)
+        // Bind once: stop() may nil `handler` while the closure is running.
+        let handler = tap.handler
+        return handler?(type, event) == true ? nil : Unmanaged.passUnretained(event)
     }
 }
 
@@ -59,7 +61,7 @@ final class SystemMouseButtonTriggerTap: MouseButtonTriggerTapping {
 
     func stop() {
         if let handle {
-            handle.setEnabled(false)
+            // Invalidation alone destroys the tap; no disable IPC (see InputTapRegistry).
             handle.invalidate()
             registry.unregister(handle)
         }

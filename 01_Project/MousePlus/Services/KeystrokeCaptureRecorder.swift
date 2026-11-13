@@ -168,7 +168,7 @@ final class SystemKeystrokeCaptureTap: KeystrokeCaptureTapping {
 
     func stop() {
         if let handle {
-            handle.setEnabled(false)
+            // Invalidation alone destroys the tap; no disable IPC (see InputTapRegistry).
             handle.invalidate()
             registry.unregister(handle)
         }
@@ -194,6 +194,8 @@ final class SystemKeystrokeCaptureTap: KeystrokeCaptureTapping {
         default:
             return Unmanaged.passUnretained(event)
         }
+        // Bind once: stop() may nil `handler` while the closure is running.
+        let handler = self.handler
         return handler?(input) == .consume ? nil : Unmanaged.passUnretained(event)
     }
 }

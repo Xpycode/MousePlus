@@ -24,6 +24,15 @@ protocol RuntimeTrustNotificationSource: AnyObject {
     func stop()
 }
 
+/// Reports whether this user's session owns the console (false during fast user switching
+/// while another user is active). `start` does not call the handler for the current state.
+@MainActor
+protocol RuntimeTrustSessionActivitySource: AnyObject {
+    var isActive: Bool { get }
+    func start(_ handler: @escaping @MainActor (Bool) -> Void)
+    func stop()
+}
+
 /// Returns true when the process can still create a session-level default tap.
 /// Must not block the main thread; the monitor enforces a deadline regardless.
 typealias RuntimeTrustProbe = @Sendable () async -> Bool
@@ -105,6 +114,52 @@ final class DarwinTCCNotificationSource: RuntimeTrustNotificationSource {
     }
 }
 
+/// Console-session activity: NSWorkspace session notifications for prompt transitions, and a
+/// live `CGSessionCopyCurrentDictionary` read (kCGSessionOnConsoleKey) for the current state,
+/// which the monitor re-reads on every backstop tick.
+/// Unverified OS behaviour: assumes these notifications are delivered to a background menu-bar
+/// app on fast user switch and that a probe can fail while the session is resigned.
+@MainActor
+final class WorkspaceSessionActivitySource: RuntimeTrustSessionActivitySource {
+    /// Last notified state; used only if the live read is unavailable.
+    private var notifiedActive = true
+    private var observers: [any NSObjectProtocol] = []
+
+    var isActive: Bool { Self.liveConsoleOwnership() ?? notifiedActive }
+
+    /// Nil when no session dictionary or key is available; callers then fall back.
+    static func liveConsoleOwnership() -> Bool? {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return nil }
+        return session[kCGSessionOnConsoleKey] as? Bool
+    }
+
+    func start(_ handler: @escaping @MainActor (Bool) -> Void) {
+        stop()
+        notifiedActive = true
+        let center = NSWorkspace.shared.notificationCenter
+        let transitions: [(Notification.Name, Bool)] = [
+            (NSWorkspace.sessionDidResignActiveNotification, false),
+            (NSWorkspace.sessionDidBecomeActiveNotification, true),
+        ]
+        for (name, active) in transitions {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.notifiedActive = active
+                    handler(active)
+                }
+            })
+        }
+    }
+
+    func stop() {
+        let center = NSWorkspace.shared.notificationCenter
+        for observer in observers { center.removeObserver(observer) }
+        observers = []
+    }
+}
+
 enum SystemRuntimeTrust {
     /// Never the prompting variant (AXIsProcessTrustedWithOptions).
     static func isTrusted() -> Bool { AXIsProcessTrusted() }
@@ -141,6 +196,8 @@ enum SystemRuntimeTrust {
 /// Signals, any of which declares loss (callback fires at most once per instance, ever):
 ///   - the `AXIsProcessTrusted` read returns false (polled every `trustReadInterval`);
 ///   - a probe returns false (on TCC notification, on request, and every `backstopProbeInterval`);
+///     backstop and notification probes are skipped while the console session is inactive, and
+///     one "session-active" probe runs on reactivation;
 ///   - a probe has not returned within `probeDeadline` (a hung probe must not be waited on).
 /// The probe runs off the main thread; only timers and bookkeeping run on the main actor.
 @MainActor
@@ -179,7 +236,10 @@ final class RuntimeTrustMonitor {
     private let probe: RuntimeTrustProbe
     private let notificationSource: any RuntimeTrustNotificationSource
     private let scheduler: any RuntimeTrustScheduling
+    private let sessionSource: any RuntimeTrustSessionActivitySource
+    private let probeAllowed: () -> Bool
 
+    private var sessionActive = true
     private var onLoss: (() -> Void)?
     private var isRunning = false
     private var hasLost = false
@@ -195,12 +255,18 @@ final class RuntimeTrustMonitor {
         trustReader: (() -> Bool)? = nil,
         probe: RuntimeTrustProbe? = nil,
         notificationSource: (any RuntimeTrustNotificationSource)? = nil,
-        scheduler: (any RuntimeTrustScheduling)? = nil
+        scheduler: (any RuntimeTrustScheduling)? = nil,
+        sessionSource: (any RuntimeTrustSessionActivitySource)? = nil,
+        probeAllowed: (() -> Bool)? = nil
     ) {
         self.trustReader = trustReader ?? { SystemRuntimeTrust.isTrusted() }
         self.probe = probe ?? { await SystemRuntimeTrust.probe() }
         self.notificationSource = notificationSource ?? DarwinTCCNotificationSource()
         self.scheduler = scheduler ?? SystemRuntimeTrustScheduler()
+        self.sessionSource = sessionSource ?? WorkspaceSessionActivitySource()
+        // Read on the main actor (the probe body runs on a utility queue). Once the registry is
+        // sealed after loss teardown, no new tap may be created, probe taps included.
+        self.probeAllowed = probeAllowed ?? { !InputTapRegistry.shared.isSealed }
     }
 
     /// Synchronous trust read for callers that must decide without awaiting.
@@ -214,6 +280,8 @@ final class RuntimeTrustMonitor {
         isRunning = true
         lastTrust = trustReader()
         Self.log.info("monitor started trusted=\(self.lastTrust ?? false, privacy: .public)")
+        sessionActive = sessionSource.isActive
+        sessionSource.start { [weak self] active in self?.handleSessionChange(active) }
         notificationSource.start { [weak self] in self?.handleNotification() }
         trustTimer = scheduler.schedule(after: Self.trustReadInterval, repeating: true) { [weak self] in
             self?.trustTick()
@@ -229,6 +297,7 @@ final class RuntimeTrustMonitor {
         isRunning = false
         onLoss = nil
         notificationSource.stop()
+        sessionSource.stop()
         trustTimer?.cancel(); trustTimer = nil
         backstopTimer?.cancel(); backstopTimer = nil
         coalesceTimer?.cancel(); coalesceTimer = nil
@@ -242,6 +311,12 @@ final class RuntimeTrustMonitor {
         if let existing = inFlight {
             run = existing
         } else {
+            // Sealed registry (loss teardown already ran): create no tap. This is not a new loss;
+            // the monitor has normally lost already, and a skipped probe is not evidence of loss.
+            guard probeAllowed() else {
+                Self.log.info("probe skipped reason=\(reason, privacy: .public) registry sealed")
+                return false
+            }
             run = ProbeRun(reason: reason, startedAt: scheduler.now)
             inFlight = run
             run.deadlineTimer = scheduler.schedule(after: Self.probeDeadline, repeating: false) {
@@ -287,11 +362,14 @@ final class RuntimeTrustMonitor {
     private func handleNotification() {
         guard isRunning else { return }
         Self.log.info("tcc notification received")
-        guard coalesceTimer == nil else { return }
+        // Immediate trust read ahead of the coalesced probe; a revoked grant is seen at once.
+        trustTick()
+        guard isRunning, coalesceTimer == nil else { return }
         coalesceTimer = scheduler.schedule(after: Self.notificationCoalescingWindow, repeating: false) {
             [weak self] in
             guard let self else { return }
             self.coalesceTimer = nil
+            guard self.sessionActive else { return }
             Task { _ = await self.requestProbe(reason: "tcc-notification") }
         }
     }
@@ -308,7 +386,22 @@ final class RuntimeTrustMonitor {
 
     private func backstopTick() {
         guard isRunning else { return }
+        // Re-read the live state every tick, so a lost or late session notification cannot
+        // pause probes for good (that would also lose stale-true removal detection).
+        let active = sessionSource.isActive
+        if active != sessionActive {
+            handleSessionChange(active) // probes once on reactivation
+            return
+        }
+        guard sessionActive else { return }
         Task { _ = await self.requestProbe(reason: "backstop") }
+    }
+
+    private func handleSessionChange(_ active: Bool) {
+        guard isRunning, active != sessionActive else { return }
+        sessionActive = active
+        Self.log.info("console session active=\(active, privacy: .public)")
+        if active { Task { _ = await self.requestProbe(reason: "session-active") } }
     }
 
     private func declareLoss(_ reason: LossReason) {

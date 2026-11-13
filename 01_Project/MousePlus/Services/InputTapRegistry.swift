@@ -54,9 +54,9 @@ final class SystemEventTapHandle: InputTapHandle {
     func invalidate() {
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         if let port {
-            CGEvent.tapEnable(tap: port, enable: false)
-            // Disabling leaves the connection registered with WindowServer;
-            // invalidating releases it.
+            // No tapEnable(false) here: it is a WindowServer IPC that can block
+            // while WindowServer is wedged, and invalidating the port destroys
+            // the tap and releases the connection on its own.
             CFMachPortInvalidate(port)
         }
         source = nil
@@ -114,7 +114,6 @@ final class InputTapRegistry {
         guard !isSealed else {
             // Defense in depth for factories that bypass `SystemEventTapHandle.create`.
             Self.log.error("tap registration refused: registry sealed; invalidating handle")
-            handle.setEnabled(false)
             handle.invalidate()
             return
         }
@@ -125,15 +124,15 @@ final class InputTapRegistry {
         handles[ObjectIdentifier(handle)] = nil
     }
 
-    /// Seals the registry, then disables and invalidates every registered tap
-    /// and forgets them. Owners that later call `stop()` find their handle
-    /// already invalidated.
+    /// Seals the registry, then invalidates every registered tap and forgets
+    /// them. No per-handle disable IPC is issued: a blocked WindowServer call
+    /// on one handle must not leave later handles live. Owners that later call
+    /// `stop()` find their handle already invalidated.
     func teardownAll() {
         isSealed = true
         let all = Array(handles.values)
         handles.removeAll()
         for handle in all {
-            handle.setEnabled(false)
             handle.invalidate()
         }
     }

@@ -53,6 +53,15 @@ private final class FakeNotificationSource: RuntimeTrustNotificationSource {
     var isActive: Bool { handler != nil }
 }
 
+@MainActor
+private final class FakeSessionSource: RuntimeTrustSessionActivitySource {
+    private var handler: (@MainActor (Bool) -> Void)?
+    var isActive = true
+    func start(_ handler: @escaping @MainActor (Bool) -> Void) { self.handler = handler }
+    func stop() { handler = nil }
+    func set(active: Bool) { isActive = active; handler?(active) }
+}
+
 /// Scripted probe. `results` are consumed in order (last one repeats); `hang` never returns.
 @MainActor
 private final class FakeProbe {
@@ -75,13 +84,17 @@ private final class Harness {
     let scheduler = FakeScheduler()
     let source = FakeNotificationSource()
     let probe = FakeProbe()
+    let session = FakeSessionSource()
+    var probeAllowed = true
     var trusted = true
     var lossCount = 0
     lazy var monitor = RuntimeTrustMonitor(
         trustReader: { [unowned self] in self.trusted },
         probe: { [probe] in await probe.run() },
         notificationSource: source,
-        scheduler: scheduler)
+        scheduler: scheduler,
+        sessionSource: session,
+        probeAllowed: { [unowned self] in self.probeAllowed })
 
     func start() { monitor.start { [unowned self] in self.lossCount += 1 } }
     func settle() async { for _ in 0..<20 { await Task.yield() } }
@@ -248,5 +261,135 @@ final class RuntimeTrustMonitorTests: XCTestCase {
         await h.advance(RuntimeTrustMonitor.backstopProbeInterval * 2)
         XCTAssertEqual(h.probe.callCount, 0)
         XCTAssertEqual(h.lossCount, 0)
+    }
+
+    @MainActor
+    func testInactiveSessionSkipsBackstopAndNotificationProbes() async {
+        let h = Harness(); defer { h.teardown() }
+        h.probe.results = [false]
+        h.start()
+        h.session.set(active: false)
+        h.source.fire()
+        await h.advance(RuntimeTrustMonitor.notificationCoalescingWindow + 0.01)
+        await h.advance(RuntimeTrustMonitor.backstopProbeInterval * 2)
+        XCTAssertEqual(h.probe.callCount, 0)
+        XCTAssertEqual(h.lossCount, 0)
+    }
+
+    @MainActor
+    func testReactivationProbesOnceImmediately() async {
+        let h = Harness(); defer { h.teardown() }
+        h.start()
+        h.session.set(active: false)
+        await h.advance(RuntimeTrustMonitor.backstopProbeInterval)
+        XCTAssertEqual(h.probe.callCount, 0)
+        h.session.set(active: true)
+        await h.settle()
+        XCTAssertEqual(h.probe.callCount, 1)
+        h.session.set(active: true) // no change, no extra probe
+        await h.settle()
+        XCTAssertEqual(h.probe.callCount, 1)
+    }
+
+    /// A lost reactivation notification must not pause probes for good: the backstop
+    /// re-reads the live state, probes once, and stale-true removal is still detected.
+    @MainActor
+    func testLostReactivationNotificationIsHealedByBackstopReread() async {
+        let h = Harness(); defer { h.teardown() }
+        h.start()
+        h.session.set(active: false)
+        await h.advance(RuntimeTrustMonitor.backstopProbeInterval)
+        XCTAssertEqual(h.probe.callCount, 0)
+        h.session.isActive = true // state changed, notification never delivered
+        h.probe.results = [false] // entry removed; trust read stays stale-true
+        await h.advance(RuntimeTrustMonitor.backstopProbeInterval)
+        XCTAssertEqual(h.probe.callCount, 1)
+        XCTAssertEqual(h.lossCount, 1)
+        XCTAssertEqual(h.monitor.lossReason, .probeFailed)
+    }
+
+    /// A lost resign notification is also picked up by the backstop re-read.
+    @MainActor
+    func testLostResignNotificationIsPickedUpByBackstopReread() async {
+        let h = Harness(); defer { h.teardown() }
+        h.probe.results = [false]
+        h.start()
+        h.session.isActive = false // resigned, notification never delivered
+        await h.advance(RuntimeTrustMonitor.backstopProbeInterval * 3)
+        XCTAssertEqual(h.probe.callCount, 0)
+        XCTAssertEqual(h.lossCount, 0)
+    }
+
+    @MainActor
+    func testFailingProbeIsNeverCalledWhileInactiveSoNoLoss() async {
+        let h = Harness(); defer { h.teardown() }
+        h.probe.results = [false]
+        h.session.isActive = false // inactive before start
+        h.start()
+        await h.advance(RuntimeTrustMonitor.backstopProbeInterval * 3)
+        XCTAssertEqual(h.probe.callCount, 0)
+        XCTAssertEqual(h.lossCount, 0)
+        XCTAssertNil(h.monitor.lossReason)
+    }
+
+    @MainActor
+    func testTrustReadFalseWhileInactiveStillDeclaresLoss() async {
+        let h = Harness(); defer { h.teardown() }
+        h.start()
+        h.session.set(active: false)
+        h.trusted = false
+        await h.advance(RuntimeTrustMonitor.trustReadInterval + 0.01)
+        XCTAssertEqual(h.lossCount, 1)
+        XCTAssertEqual(h.monitor.lossReason, .trustReadFalse)
+    }
+
+    @MainActor
+    func testRequestedProbeWhileInactiveStillRunsAndDecides() async {
+        let h = Harness(); defer { h.teardown() }
+        h.probe.results = [false]
+        h.start()
+        h.session.set(active: false)
+        let ok = await h.monitor.requestProbe(reason: "fault")
+        XCTAssertFalse(ok)
+        XCTAssertEqual(h.probe.callCount, 1)
+        XCTAssertEqual(h.lossCount, 1)
+        XCTAssertEqual(h.monitor.lossReason, .probeFailed)
+    }
+
+    @MainActor
+    func testNotificationWithTrustReadFalseDeclaresLossBeforeCoalescingWindow() async {
+        let h = Harness(); defer { h.teardown() }
+        h.start()
+        h.trusted = false
+        h.source.fire()
+        XCTAssertEqual(h.lossCount, 1)
+        XCTAssertEqual(h.monitor.lossReason, .trustReadFalse)
+        XCTAssertEqual(h.probe.callCount, 0)
+    }
+
+    @MainActor
+    func testNotificationWhileInactiveStillRunsTrustTick() async {
+        let h = Harness(); defer { h.teardown() }
+        h.start()
+        h.session.set(active: false)
+        h.trusted = false
+        h.source.fire()
+        XCTAssertEqual(h.lossCount, 1)
+        XCTAssertEqual(h.probe.callCount, 0)
+    }
+
+    @MainActor
+    func testDisallowedProbeIsNotCalledAndDeclaresNoLoss() async {
+        let h = Harness(); defer { h.teardown() }
+        h.probe.results = [false]
+        h.probeAllowed = false
+        h.start()
+        let ok = await h.monitor.requestProbe(reason: "sealed")
+        XCTAssertFalse(ok)
+        h.source.fire()
+        await h.advance(RuntimeTrustMonitor.backstopProbeInterval + 0.2)
+        XCTAssertEqual(h.probe.callCount, 0)
+        XCTAssertEqual(h.lossCount, 0)
+        XCTAssertNil(h.monitor.lossReason)
     }
 }

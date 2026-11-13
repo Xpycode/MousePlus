@@ -283,6 +283,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showSettings: { [weak self] in self?.showSettings() }
     ))
 
+    /// Decides whether anything may be armed or shown; inert once the coordinator latches.
+    private lazy var armingGate = RuntimeArmingGate(latch: safetyCoordinator)
+
     /// Owns the response to losing Accessibility trust at runtime. All decisions live
     /// in the coordinator; this only supplies the effects.
     private lazy var safetyCoordinator = RuntimeSafetyCoordinator(
@@ -499,9 +502,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleTriggerEvent(_ event: TriggerEvent) {
-        // Includes the `.cancel` that `TriggerService.stop()` yields asynchronously
-        // during loss teardown; the HUD is already closed.
-        guard !safetyCoordinator.isLatched else { return }
+        // The gate drops late events, including the `.cancel` that
+        // `TriggerService.stop()` yields asynchronously during loss teardown.
+        armingGate.routeTriggerEvent(event) { [self] event in
+            dispatchTriggerEvent(event)
+        }
+    }
+
+    private func dispatchTriggerEvent(_ event: TriggerEvent) {
         let effect = invocationOwnership.handle(event)
         switch (effect, event) {
         case (.show, .down(let source, let mode, let pointerLocation)):
@@ -559,17 +567,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         configuration = config
         // After a trust loss nothing may start taps again: not a configuration
         // save, not a permission grant.
-        guard !safetyCoordinator.isLatched else { return }
-        if !ringViewModel.isVisible { ringViewModel.load(from: config) }
-        if let triggerService { triggerService.updateConfig(config.triggers) }
-        else { setupTriggers() }
-        applySettingsHotkey(config.triggers.openSettings)
-        safetyCoordinator.startMonitoring()
+        armingGate.applyConfiguration(
+            reloadRing: { [self] in
+                if !ringViewModel.isVisible { ringViewModel.load(from: config) }
+            },
+            armTriggers: { [self] in
+                if let triggerService { triggerService.updateConfig(config.triggers) }
+                else { setupTriggers() }
+            },
+            applySettingsHotkey: { [self] in applySettingsHotkey(config.triggers.openSettings) }
+        )
     }
 
     private func showRing(at pointerLocation: CGPoint, commitsOnPointerRelease: Bool,
                           source: TriggerSource) {
-        guard !safetyCoordinator.isLatched else { return }
+        armingGate.showRing { [self] in
+            presentRing(at: pointerLocation, commitsOnPointerRelease: commitsOnPointerRelease, source: source)
+        }
+    }
+
+    private func presentRing(at pointerLocation: CGPoint, commitsOnPointerRelease: Bool,
+                             source: TriggerSource) {
         // keyDown repeats while held — without this guard each tick creates a new NSPanel.
         guard let controller = ringWindowController, !controller.isVisible else { return }
 
@@ -865,7 +883,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Accessibility grant and after a rebind in the Triggers tab — the same pattern
     /// `setupTriggers`/`applyConfiguration` use for the ring triggers.
     private func applySettingsHotkey(_ binding: TriggerBinding) {
-        guard !safetyCoordinator.isLatched else { return }
+        armingGate.rebindSettingsHotkey { [self] in bindSettingsHotkey(binding) }
+    }
+
+    private func bindSettingsHotkey(_ binding: TriggerBinding) {
         settingsHotkeyMonitor?.stop()
         guard case let .keyboard(keyCode, modifiers, _) = binding else {
             settingsHotkeyMonitor = nil

@@ -20,7 +20,55 @@ final class FakeTapHandle: InputTapHandle {
     }
 }
 
+/// Records invalidate/disable calls into a shared log to prove ordering.
+@MainActor
+final class OrderRecordingTapHandle: InputTapHandle {
+    let name: String
+    let log: OrderLog
+    private(set) var isEnabled = true
+    init(_ name: String, log: OrderLog) { self.name = name; self.log = log }
+    func setEnabled(_ enabled: Bool) {
+        if !enabled { log.events.append("disable:\(name)") }
+        isEnabled = enabled
+    }
+    func invalidate() {
+        log.events.append("invalidate:\(name)")
+        isEnabled = false
+    }
+}
+
+@MainActor
+final class OrderLog { var events: [String] = [] }
+
 final class InputTapRegistryTests: XCTestCase {
+    @MainActor
+    func testTeardownAllInvalidatesEveryHandleBeforeAnyDisableCall() {
+        let registry = InputTapRegistry()
+        let log = OrderLog()
+        let handles = ["a", "b", "c"].map { OrderRecordingTapHandle($0, log: log) }
+        for h in handles { registry.register(h) }
+
+        registry.teardownAll()
+
+        let invalidations = log.events.enumerated().filter { $0.element.hasPrefix("invalidate:") }
+        XCTAssertEqual(invalidations.count, 3)
+        let firstDisable = log.events.firstIndex { $0.hasPrefix("disable:") }
+        if let firstDisable {
+            XCTAssertTrue(invalidations.allSatisfy { $0.offset < firstDisable })
+        }
+        XCTAssertEqual(registry.enabledCount, 0)
+    }
+
+    @MainActor
+    func testRegisterAfterSealInvalidatesWithoutDisableIPC() {
+        let registry = InputTapRegistry()
+        let log = OrderLog()
+        registry.seal()
+        registry.register(OrderRecordingTapHandle("x", log: log))
+        XCTAssertEqual(log.events, ["invalidate:x"])
+        XCTAssertEqual(registry.registeredCount, 0)
+    }
+
     @MainActor
     func testRegisterUnregister() {
         let registry = InputTapRegistry()
