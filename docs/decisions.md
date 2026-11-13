@@ -4,6 +4,22 @@ This file tracks the WHY behind technical and design decisions.
 
 ---
 
+## 2026-11-13 - Authorize one real revocation for permission-loss E1 Part B
+
+**Context:** E1 Part A passed with permission ON. Closing E1 needs either a real revocation or
+an explicit acceptance of residual risk on fake evidence.
+
+**Decision (user):** authorize Part B: exactly one Accessibility toggle OFF, on a separate
+standard test account, with an SSH session open from the other Mac and a timed kill armed
+before the toggle. The daily account's grant is not touched. TCC resets, repeated revocations
+and other toggle tests remain outside the limit.
+
+**Consequences:** if the fix fails, input in the test session can hang until the timed kill
+ends MousePlus. Granting permission in the test account is setup, not a test toggle.
+Checklist: [Part B handoff](plans/permission-loss-e1-partb-handoff.md).
+
+---
+
 ## 2026-11-13 - Pause permission probes while the console session is inactive (N4)
 
 **Context:** Wave 4 review note N4: during fast user switching a probe might fail although

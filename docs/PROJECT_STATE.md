@@ -14,7 +14,7 @@
 - **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
 - **Focus:** Permission-loss remediation revision 2: E1 Part A passed on real macOS with permission ON; closing E1 needs a decision. No live permission-toggle tests.
 - **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** Decide how E1 closes: authorize Part B (one real revocation, under the safe shape in the plan) or explicitly accept the residual risk on fake evidence plus Part A. Part B stays unauthorized under the no-toggle limit.
+- **Next:** E1 Part B, authorized November 13 for one revocation on a test account: follow [the handoff checklist](plans/permission-loss-e1-partb-handoff.md). The build and kill timer are staged in `/Users/Shared/MousePlus-E1B`.
 - **Execution:** [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete (R0–R6; 143/143 headless tests, Debug build succeeded, not launched); E1 Part A passed, E1 open pending Part B or a risk-acceptance decision; onboarding E1 remains FAILED/open. Current handoff: [2026-11-13 E1 Part A Resume](sessions/2026-11-13.md#e1-part-a-resume).
 
 ## Recent

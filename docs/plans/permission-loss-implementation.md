@@ -2,7 +2,7 @@
 
 **Created:** 2026-11-13. **Revised:** 2026-11-13 after plan review.
 **Status:** Implementation complete — Waves 1–5 (R0–R6) complete 2026-11-13; G1 passed; E1 open
-(Part A passed 2026-11-13; Part B unauthorized).
+(Part A passed 2026-11-13; Part B authorized, pending).
 **Progress:** 7/7 implementation and verification tasks complete; external acceptance E1 open.
 **Task states:** unchecked = pending unless a gate is named. This plan owns task status/evidence.
 Revision 1 (latch until manual restart, tasks P1–P7) is retained unchanged as
@@ -243,11 +243,12 @@ Interfaces fixed before dispatch:
     replaced the Wave 4 instance by normal quit and was verified running as PID 71030. The
     user reported mouse and keyboard invocation and dismissal, one cancelled recording and
     Settings as normal, with typing and clicking normal throughout. Quit was done after a
-    reminder: PID 71030 was still alive about 8 minutes in, with no termination log entry,
-    because Quit had not yet been chosen. Once the user quit, no MousePlus process remained.
+    reminder: PID 71030 was still alive about 8 minutes in because Quit had not yet been
+    chosen. The unified log shows a single `terminate:`, approved and completed cleanly at
+    16:46:46. No MousePlus process remained.
     This is hardware evidence for normal stops that rely on invalidation alone (R6 note 5).
     It says nothing about real revocation.
-  - Part B, **not authorized under the current no-toggle limit**: one revocation with the fix in
+  - Part B, **authorized by the user 2026-11-13 for exactly one revocation** ([handoff](permission-loss-e1-partb-handoff.md)): one revocation with the fix in
     place. If the limit is ever lifted, the safe shape is the test account, an SSH session open
     from the other Mac, and a timed kill of the app armed before the toggle; one report states
     that ending the owning process restores input immediately.

@@ -54,7 +54,7 @@ automated checks and November 7 live confirmation passed; onboarding E1 remains 
 ## Active plan
 
 [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md): R0–R6 done
-(7/7), G1 passed; E1 open: Part A passed 2026-11-13, Part B unauthorized. Plan owns status/evidence. Original onboarding E1 below remains failed/open;
+(7/7), G1 passed; E1 open: Part A passed 2026-11-13, Part B authorized, pending. Plan owns status/evidence. Original onboarding E1 below remains failed/open;
 its historical checkbox is retained, not counted as remediation progress.
 
 ## Current Sprint
