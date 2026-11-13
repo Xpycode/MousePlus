@@ -6,7 +6,8 @@ import XCTest
 private final class GateFakeSensor: RuntimeTrustSensing {
     var trustReadIsFalse = false
     private var onLoss: (() -> Void)?
-    func start(onLoss: @escaping () -> Void) { self.onLoss = onLoss }
+    private(set) var startCount = 0
+    func start(onLoss: @escaping () -> Void) { startCount += 1; self.onLoss = onLoss }
     func stop() { onLoss = nil }
     func requestProbe(reason: String) async -> Bool { true }
     func fireLoss() { onLoss?() }
@@ -72,6 +73,7 @@ final class RuntimeArmingGateTests: XCTestCase {
         let h = GateHarness()
         defer { h.tearDown() }
         h.applyConfiguration()
+        XCTAssertEqual(h.sensor.startCount, 1, "the gate starts monitoring exactly once per apply")
         h.sensor.fireLoss()
         XCTAssertTrue(h.coordinator.isLatched, "monitoring was started by the gate, so loss reaches the coordinator")
     }
@@ -120,8 +122,43 @@ final class RuntimeArmingGateTests: XCTestCase {
         let h = GateHarness()
         defer { h.tearDown() }
         await h.latchThroughLoss()
+        let startsBeforeApply = h.sensor.startCount
         h.applyConfiguration()
-        h.sensor.fireLoss()  // a restarted monitor would have re-installed the callback
+        h.applyConfiguration()
+        // Counted at the sensor: the coordinator's own latch guard would otherwise mask a gate
+        // that called startMonitoring() before checking the latch.
+        XCTAssertEqual(h.sensor.startCount, startsBeforeApply, "a latched apply must not restart monitoring")
         XCTAssertEqual(h.log, [])
+    }
+
+    /// Source-level tripwire for the AppDelegate wiring, which cannot be compiled headless.
+    /// Every arming entry point must have exactly one call site, and that site must sit inside
+    /// an `armingGate.` call (the nearest gate call above it, within the same function).
+    /// Not covered: runtime behaviour of AppDelegate; this only guards against new ungated paths.
+    func testAppDelegateRoutesEveryArmingEntryPointThroughTheGate() throws {
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("MousePlus/MousePlusApp.swift")
+        let lines = try String(contentsOf: source, encoding: .utf8).components(separatedBy: "\n")
+        XCTAssertGreaterThan(lines.count, 100, "MousePlusApp.swift not found at \(source.path)")
+        for name in ["dispatchTriggerEvent", "setupTriggers", "presentRing", "bindSettingsHotkey"] {
+            let callSites = lines.indices.filter { i in
+                lines[i].contains("\(name)(") && !lines[i].contains("func \(name)(")
+            }
+            XCTAssertEqual(callSites.count, 1, "\(name) must have exactly one call site, found \(callSites.map { $0 + 1 })")
+            for i in callSites {
+                // Walk up to the nearest gate call; crossing a `func` boundary first means the call
+                // site is not inside a gate closure.
+                var j = i, gated = false
+                while j >= max(0, i - 12) {
+                    if lines[j].contains("armingGate.") { gated = true; break }
+                    if j < i && lines[j].contains("func ") { break }
+                    j -= 1
+                }
+                XCTAssertTrue(gated, "\(name) at MousePlusApp.swift:\(i + 1) is not inside an armingGate closure")
+            }
+        }
+        XCTAssertFalse(lines.contains { $0.contains("isLatched") },
+                       "AppDelegate must consult the gate, not read isLatched directly")
     }
 }

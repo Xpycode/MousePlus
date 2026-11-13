@@ -42,7 +42,9 @@ final class OrderLog { var events: [String] = [] }
 
 final class InputTapRegistryTests: XCTestCase {
     @MainActor
-    func testTeardownAllInvalidatesEveryHandleBeforeAnyDisableCall() {
+    /// S1: teardown issues no disable IPC at all, only one invalidation per handle, so a blocked
+    /// WindowServer call cannot leave a later handle live.
+    func testTeardownAllInvalidatesEveryHandleWithNoDisableIPC() {
         let registry = InputTapRegistry()
         let log = OrderLog()
         let handles = ["a", "b", "c"].map { OrderRecordingTapHandle($0, log: log) }
@@ -50,12 +52,8 @@ final class InputTapRegistryTests: XCTestCase {
 
         registry.teardownAll()
 
-        let invalidations = log.events.enumerated().filter { $0.element.hasPrefix("invalidate:") }
-        XCTAssertEqual(invalidations.count, 3)
-        let firstDisable = log.events.firstIndex { $0.hasPrefix("disable:") }
-        if let firstDisable {
-            XCTAssertTrue(invalidations.allSatisfy { $0.offset < firstDisable })
-        }
+        XCTAssertEqual(log.events.sorted(), ["invalidate:a", "invalidate:b", "invalidate:c"])
+        XCTAssertTrue(log.events.allSatisfy { $0.hasPrefix("invalidate:") }, "no disable call: \(log.events)")
         XCTAssertEqual(registry.enabledCount, 0)
     }
 

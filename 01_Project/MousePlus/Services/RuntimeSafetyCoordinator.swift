@@ -148,25 +148,34 @@ final class RuntimeSafetyCoordinator {
         // Written before launching so the new instance sees it.
         let previous = defaults.object(forKey: Self.lastRelaunchKey)
         defaults.set(now.timeIntervalSince1970, forKey: Self.lastRelaunchKey)
-        // A launch that succeeds after its deadline means a second instance now exists.
-        // This process is already suspended (no taps, no UI role), so keeping it alive
-        // would leave two menu-bar apps; it terminates, as it would have on time. The
-        // attempt did happen, so the timestamp is re-armed for rate limiting.
+        // A launch timeout is not a failure: the new instance may exist with only its completion
+        // late. The timestamp therefore stays consumed until a definite failure, so a timed-out
+        // attempt can never open the door to an immediate second relaunch.
+        // A late success means a second instance now exists. This process is already suspended
+        // (no taps, no UI role), so keeping it alive would leave two menu-bar apps; it
+        // terminates, as it would have on time. A late failure restores the window.
+        let restoreTimestamp = { [defaults] in
+            if let previous { defaults.set(previous, forKey: Self.lastRelaunchKey) }
+            else { defaults.removeObject(forKey: Self.lastRelaunchKey) }
+        }
         let launched = await withDeadline(Self.launchDeadline, { await effects.launch() }, late: { [weak self] ok in
-            guard let self, ok else {
-                Self.log.error("late launch failure ignored after deadline")
+            guard let self else { return }
+            guard ok else {
+                Self.log.error("late launch failure after deadline; relaunch window restored")
+                restoreTimestamp()
                 return
             }
             Self.log.error("late launch success after deadline; terminating to avoid two instances")
-            self.defaults.set(now.timeIntervalSince1970, forKey: Self.lastRelaunchKey)
             self.effects.terminate()
         })
-        guard launched == true else {
-            // No new instance exists (as far as known), so this attempt must not
-            // consume the window.
-            if let previous { defaults.set(previous, forKey: Self.lastRelaunchKey) }
-            else { defaults.removeObject(forKey: Self.lastRelaunchKey) }
-            suspend(decision: launched == nil ? "launch-timeout" : "launch-failed")
+        guard let launched else {
+            suspend(decision: "launch-timeout")
+            return
+        }
+        guard launched else {
+            // No new instance exists, so this attempt must not consume the window.
+            restoreTimestamp()
+            suspend(decision: "launch-failed")
             return
         }
         Self.log.error("relaunch decision: relaunch")

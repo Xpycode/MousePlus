@@ -334,7 +334,7 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
     }
 
     @MainActor
-    func testLaunchThatNeverCompletesSuspendsAndRestoresTimestamp() async {
+    func testLaunchThatNeverCompletesSuspendsAndKeepsTimestampConsumed() async {
         let h = harness!
         let previous = h.clock.now.timeIntervalSince1970 - 120
         h.defaults.set(previous, forKey: RuntimeSafetyCoordinator.lastRelaunchKey)
@@ -348,13 +348,15 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
         h.expireDeadlines()
         await h.finish()
         XCTAssertEqual(h.coordinator.state, .suspended)
-        XCTAssertEqual(h.storedTimestamp, previous)
+        XCTAssertNotEqual(h.storedTimestamp, previous)
+        XCTAssertEqual(h.storedTimestamp, h.clock.now.timeIntervalSince1970,
+                       "a timeout is not a definite failure; the window stays consumed")
         XCTAssertFalse(h.events.contains("terminate"))
         XCTAssertEqual(h.events.filter { $0 == "teardownTaps" }.count, 1)
     }
 
     @MainActor
-    func testLaunchTimeoutWithNoPreviousTimestampRemovesIt() async {
+    func testLaunchTimeoutWithNoPreviousTimestampKeepsAttemptTimestamp() async {
         let h = harness!
         h.holdLaunch = true
         h.manualDeadlines = true
@@ -363,7 +365,7 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
         h.expireDeadlines()
         await h.finish()
         XCTAssertEqual(h.coordinator.state, .suspended)
-        XCTAssertNil(h.storedTimestamp)
+        XCTAssertEqual(h.storedTimestamp, h.clock.now.timeIntervalSince1970)
     }
 
     @MainActor
@@ -375,7 +377,7 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
         await h.waitUntil { h.index(of: "launch") != nil && h.deadlineRequests.count >= 2 }
         h.expireDeadlines()
         await h.finish()
-        XCTAssertNil(h.storedTimestamp)
+        XCTAssertEqual(h.storedTimestamp, h.clock.now.timeIntervalSince1970)
         XCTAssertFalse(h.events.contains("terminate"))
 
         h.releaseLaunch(true)
@@ -395,12 +397,13 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
         await h.waitUntil { h.index(of: "launch") != nil && h.deadlineRequests.count >= 2 }
         h.expireDeadlines()
         await h.finish()
+        XCTAssertNotNil(h.storedTimestamp, "consumed while the outcome is unknown")
 
         h.releaseLaunch(false)
         for _ in 0..<20 { await Task.yield() }
         XCTAssertEqual(h.coordinator.state, .suspended)
         XCTAssertFalse(h.events.contains("terminate"))
-        XCTAssertNil(h.storedTimestamp)
+        XCTAssertNil(h.storedTimestamp, "a definite late failure restores the window")
         XCTAssertEqual(h.resumeCount, 0)
     }
 
