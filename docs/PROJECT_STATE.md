@@ -11,13 +11,15 @@
 
 ## Now
 
-- **Phase:** Build — permission-loss remediation implemented (Waves 1–5); acceptance E1 open. <!-- Phase changed: 2026-11-13 -->
-- **Focus:** Permission-loss remediation revision 2 awaits real-macOS acceptance (E1). Permission reported ON; no live permission-toggle tests.
-- **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), but unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** E1 Part A, user-operated with no permission toggles, needs your go-ahead: launch the Wave 5 build with permission ON, one mouse and one keyboard invocation, one cancelled recording, Settings, Quit; typing and clicking stay normal. Part B (one real revocation) stays unauthorized under the no-toggle limit.
-- **Execution:** [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete (R0–R6; 143/143 headless tests, Debug build succeeded, not launched); E1 open, awaiting user-operated acceptance; onboarding E1 remains FAILED/open. Current handoff: [2026-11-13 Wave 5 Resume](sessions/2026-11-13.md#wave-5-resume).
+- **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
+- **Focus:** Permission-loss remediation revision 2: E1 Part A passed on real macOS with permission ON; closing E1 needs a decision. No live permission-toggle tests.
+- **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
+- **Next:** Decide how E1 closes: authorize Part B (one real revocation, under the safe shape in the plan) or explicitly accept the residual risk on fake evidence plus Part A. Part B stays unauthorized under the no-toggle limit.
+- **Execution:** [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete (R0–R6; 143/143 headless tests, Debug build succeeded, not launched); E1 Part A passed, E1 open pending Part B or a risk-acceptance decision; onboarding E1 remains FAILED/open. Current handoff: [2026-11-13 E1 Part A Resume](sessions/2026-11-13.md#e1-part-a-resume).
 
 ## Recent
+
+- **2026-11-13 E1 Part A:** Passed with permission ON and no toggles. The Wave 5 build was verified running; mouse and keyboard invocation, a cancelled recording, Settings and Quit were all normal, and typing and clicking stayed normal. Real revocation (Part B) is still untested. New backlog item: in the Settings sidebar, G never reaches General.
 
 - **2026-11-13 Wave 5 (R6):** All review findings resolved: taps are destroyed with no system call that could hang, relaunch steps have time limits, the post-loss guards are tested, and probes pause while another user is switched in. A second independent review found no blocker. 143 headless tests pass; Debug build succeeds, not launched.
 
@@ -26,8 +28,6 @@
 - **2026-11-13 Wave 3 (R3):** Loss now removes every tap at once, blocks new ones, closes the HUD, saves settings and relaunches (at most once a minute; otherwise stays alive without taps). 117 headless tests pass, test build succeeded, no launch. Not pushed.
 
 - **2026-11-13 G1 + Wave 2 (R1, R2):** Checkpointed all uncommitted work, merged `main` (code identical; doc conflicts kept newer versions), pushed. Added the permission-loss watcher and a registry that can remove every input tap at once; taps no longer silently re-enable and the keyboard fallback is gone. 93 headless tests pass, test build succeeded, no launch. Wave 2 commits not pushed.
-
-- **2026-11-13 Wave 1 (R0):** Headless SwiftPM harness added (`01_Project/Package.swift`, `scripts/test-input-safety.sh`, `docs/testing/input-safety-harness.md`); 43 tests pass, isolated build-only check succeeded, no launch. Committed in the G1 checkpoint.
 
 ## Progress
 
@@ -40,7 +40,7 @@
 - **HUD Opening Styles:** 7/7 tasks complete and signed-live verified on the supported BetterMouse-to-keyboard route. VoiceOver, direct MousePlus mouse triggering and the broad device/geometry performance matrix are deferred before release and remain untested.
 - **App-specific HUDs:** 5/5 implementation waves and signed-live Finder/Global acceptance complete on the supported BetterMouse-to-keyboard route.
 - **Trigger backend:** Keyboard and standard mouse paths work; advanced Logitech HID++ support remains undecided.
-- **Selected plan:** Permission-loss remediation revision 2: 7/7 implementation/verification tasks complete (R0–R6), G1 passed, E1 open. Prior onboarding: 7/7 implementation/remediation tasks complete, E1 FAILED/open. Eight backlog items (one new: deferred R6 notes).
+- **Selected plan:** Permission-loss remediation revision 2: 7/7 implementation/verification tasks complete (R0–R6), G1 passed, E1 Part A passed, E1 open. Prior onboarding: 7/7 implementation/remediation tasks complete, E1 FAILED/open. Nine backlog items (one new: sidebar type-select for G).
 
 ## Risks and Backlog
 
