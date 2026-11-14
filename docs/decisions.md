@@ -10,12 +10,15 @@ This file tracks the WHY behind technical and design decisions.
 an explicit acceptance of residual risk on fake evidence.
 
 **Decision (user):** authorize Part B: exactly one Accessibility toggle OFF, on a separate
-standard test account, with a timed kill armed before the toggle. The other Mac is not
-available for SSH, so the timer runs locally in the test account and needs no input to fire. The daily account's grant is not touched. TCC resets, repeated revocations
+with a timed kill armed before the toggle. Revised the same night: no test account and no
+SSH (the other Mac is not available). The run happens in the daily account, where the original
+incident occurred, and the timer runs locally and needs no input to fire. The permission is
+switched back ON afterwards; that restores it and is not a second test. The daily account's grant is not touched. TCC resets, repeated revocations
 and other toggle tests remain outside the limit.
 
-**Consequences:** if the fix fails, input in the test session can hang until the timed kill
-ends MousePlus. Granting permission in the test account is setup, not a test toggle.
+**Consequences:** if the fix fails, input in the daily session can hang until the timed kill
+ends MousePlus, so open work is saved first. The extra info-level log config is optional;
+the error-level loss, teardown and relaunch lines persist by default.
 Checklist: [Part B handoff](plans/permission-loss-e1-partb-handoff.md).
 
 ---
