@@ -24,9 +24,12 @@ struct TriggerOnboardingPolicy {
         var action: Action
     }
 
+    /// One configured ring trigger. The `trackpadThreeFingerTap` slot carries `.none`
+    /// because it is a flag, not a `TriggerBinding`; consumers must branch on `slot`
+    /// before reading `binding`.
     struct RingBinding: Equatable {
         enum Slot: Equatable {
-            case contextualKeyboard, mouseButton, globalHUD
+            case contextualKeyboard, mouseButton, globalHUD, trackpadThreeFingerTap
         }
 
         var slot: Slot
@@ -88,8 +91,10 @@ struct TriggerOnboardingPolicy {
         }
     }
 
-    /// Matches TriggerService's slot types and collision behavior. A binding
-    /// means configured, not verified physical delivery or granted permission.
+    /// Matches TriggerService's slot types and collision behavior, plus the trackpad
+    /// flag, which is always appended last so `.first` keeps preferring keyboard,
+    /// mouse, then Global HUD. A binding means configured, not verified physical
+    /// delivery or granted permission.
     static func eligibleRingBindings(in triggers: TriggersConfig) -> [RingBinding] {
         var bindings: [RingBinding] = []
         if case .keyboard = triggers.keyboard {
@@ -104,6 +109,9 @@ struct TriggerOnboardingPolicy {
                contextualKeyboard: triggers.keyboard
            ) == nil {
             bindings.append(RingBinding(slot: .globalHUD, binding: triggers.globalHUDShortcut))
+        }
+        if triggers.trackpadThreeFingerTap {
+            bindings.append(RingBinding(slot: .trackpadThreeFingerTap, binding: .none))
         }
         return bindings
     }

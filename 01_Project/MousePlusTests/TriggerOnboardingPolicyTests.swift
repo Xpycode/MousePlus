@@ -115,4 +115,49 @@ final class TriggerOnboardingPolicyTests: XCTestCase {
             .init(slot: .mouseButton, binding: mouse)
         ])
     }
+
+    func testTrackpadOnlyCountsAsConfiguredRingTrigger() {
+        let triggers = TriggersConfig(trackpadThreeFingerTap: true)
+        XCTAssertTrue(TriggerOnboardingPolicy.hasRingBinding(in: triggers))
+        XCTAssertEqual(TriggerOnboardingPolicy.eligibleRingBindings(in: triggers),
+                       [.init(slot: .trackpadThreeFingerTap, binding: .none)])
+        var policy = TriggerOnboardingPolicy()
+        XCTAssertEqual(policy.evaluate(configuration: .loaded(triggers), accessibilityGranted: true),
+                       .init(status: .configured, action: .none))
+    }
+
+    func testTrackpadEntryIsLastAndLeavesExistingOrderUnchanged() {
+        let global = TriggerBinding.keyboard(
+            keyCode: 97, modifiers: NSEvent.ModifierFlags.option.rawValue, mode: .tapToggle
+        )
+        let triggers = TriggersConfig(
+            keyboard: keyboard, mouseButton: mouse, globalHUDShortcut: global,
+            trackpadThreeFingerTap: true
+        )
+        let bindings = TriggerOnboardingPolicy.eligibleRingBindings(in: triggers)
+        XCTAssertEqual(bindings, [
+            .init(slot: .contextualKeyboard, binding: keyboard),
+            .init(slot: .mouseButton, binding: mouse),
+            .init(slot: .globalHUD, binding: global),
+            .init(slot: .trackpadThreeFingerTap, binding: .none)
+        ])
+        XCTAssertEqual(bindings.first, .init(slot: .contextualKeyboard, binding: keyboard))
+    }
+
+    func testTrackpadFlagOffAddsNoEntry() {
+        let triggers = TriggersConfig(keyboard: keyboard, mouseButton: mouse, trackpadThreeFingerTap: false)
+        XCTAssertEqual(TriggerOnboardingPolicy.eligibleRingBindings(in: triggers), [
+            .init(slot: .contextualKeyboard, binding: keyboard),
+            .init(slot: .mouseButton, binding: mouse)
+        ])
+        XCTAssertFalse(TriggerOnboardingPolicy.hasRingBinding(in: TriggersConfig(trackpadThreeFingerTap: false)))
+    }
+
+    func testTrackpadOnlyWithoutAccessibilityStillRequiresPermissionSetup() {
+        var policy = TriggerOnboardingPolicy()
+        XCTAssertEqual(
+            policy.evaluate(configuration: .loaded(TriggersConfig(trackpadThreeFingerTap: true)),
+                            accessibilityGranted: false),
+            .init(status: .permissionSetup, action: .showPermissionSetup))
+    }
 }

@@ -30,6 +30,8 @@ Included suites (compiled from real sources in place):
   RuntimeTrustMonitorTests
   ThreeFingerTapClassifierTests
   TrackpadSystemSettingsTests
+  TrackpadTapTriggerMonitorTests
+  TriggerOnboardingPolicyTests
   TriggerRecorderServiceTests
   TriggerServiceTests
   TriggersConfigTrackpadCodingTests
