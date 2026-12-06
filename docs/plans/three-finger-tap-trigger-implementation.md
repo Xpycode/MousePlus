@@ -5,10 +5,10 @@
 > Task state/evidence is authoritative here; TASKS links here and holds backlog/inbox.
 > Follow the master's `reference/task-state.md` for legacy reconciliation and archival.
 
-**Progress:** 10/13 tasks (Waves 1–4 complete); external acceptance: X1–X5 open (X1 now ready for the user).
+**Progress:** 13/13 tasks (Waves 1–5 complete); external acceptance: X1–X5 open (X1 and X2 ready for the user); decision D1 open.
 **Task states:** unchecked = pending / implemented-unverified / blocked (name gate);
 checked = complete with required evidence. Task identity includes this plan path plus ID.
-**Created:** 2026-12-06. **Status:** in progress; Waves 1–4 done 2026-12-06, Wave 5 (5.1, 5.2) ready.
+**Created:** 2026-12-06. **Status:** in progress; all implementation and verification waves done 2026-12-06; external checks and D1 remain.
 
 ## Goal
 
@@ -256,15 +256,19 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
 
 ### Wave 5 (verification)
 
-- [ ] **5.1**: Full headless suite and authoritative build
+- [x] **5.1**: Full headless suite and authoritative build
   - Depends on: 4.1. External gates: none
   - Owns: evidence only; the coordinator serializes the harness and the build.
   - Success: every headless suite passes, with the count compared to the last known-good 145;
     `xcodebuild -workspace 01_Project/MousePlus.xcworkspace -scheme MousePlus -configuration Debug build`
     succeeds. The build is not launched by this task.
   - Backpressure: `scripts/test-input-safety.sh --all` and the build command above.
+  - Recorded: `--all` → 239/239, rc 0 (145 baseline + 94 added by this plan; equal to Wave 4's
+    239). Debug `xcodebuild` rc 0, BUILD SUCCEEDED, no warnings in touched files. Artifact
+    `~/Library/Developer/Xcode/DerivedData/MousePlus-hbrauxrsfhyxtxhlhgdfthyalmmi/Build/Products/Debug/MousePlus.app`;
+    not launched on the user's desktop.
 
-- [ ] **5.2**: Independent review of the listener's safety
+- [x] **5.2**: Independent review of the listener's safety
   - Depends on: 4.1. External gates: none
   - Owns: a review report under `docs/plans/`; findings return to the owning task.
   - Scope: the listener is created only through the registry gate, torn down by
@@ -272,13 +276,26 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
     the callback is cheap at a few hundred events a second; no touch position is stored or
     logged; listener disables cannot push a healthy app into the loss path in normal use.
   - Success: no blocker; should-fix items resolved or explicitly deferred with a reason.
+  - Recorded: fresh-context `quality-reviewer`, read-only →
+    [three-finger-tap-safety-review.md](three-finger-tap-safety-review.md). Blockers: 0. Questions
+    1–6 and 8 pass. F1 (should-fix, burst limit counts every report, partly pre-existing) is
+    deferred with a reason to the user decision **D1** below; NITs F2–F4 are deferred.
 
-- [ ] **5.3**: Visual check of the Settings section in the Atlas helper
+- [x] **5.3**: Visual check of the Settings section in the Atlas helper
   - Depends on: 5.1. External gates: none
   - Owns: screenshots under `docs/sessions/evidence/`.
   - Success: the section, checkbox, caption and the off state look right beside the existing
     sections, in the hidden helper only. Atlas cannot produce trackpad gestures, so this proves
     layout and wording, not detection.
+  - Recorded: the 5.1 build ran in AppAtlas only (executable under `/Users/Shared/Atlas/Open/…`).
+    Triggers → "Trackpad Trigger" sits between "Mouse Button Trigger" and "Global HUD Shortcut";
+    checkbox off by default, caption "Needs a built-in or Magic Trackpad. Tap lightly with three
+    fingers to open, tap again to close." Ticking saved ("Saved") and switched the setup card to
+    the trackpad-only wording; clearing restored "Choose how to open MousePlus" and value false.
+    No warnings shown (helper's trackpad settings off; the warning paths stay for X2). App closed,
+    copy removed, `atlas cleanup` empty. Evidence:
+    [off](../sessions/evidence/2026-12-06/trackpad-section-off.png),
+    [on](../sessions/evidence/2026-12-06/trackpad-section-on.png).
 
 ## External checks
 
@@ -378,6 +395,12 @@ trigger off, before adding it to that test.
 
 - None.
 
+## Open decisions
+
+- **D1 (before X2, user):** shared disable-burst counting (review F1). Options and recommendation
+  are in the [safety review](three-finger-tap-safety-review.md#coordinator-disposition-2026-12-06).
+  X2 can run without it; if `disable-burst` appears in X2/X3 logs, D1 becomes blocking.
+
 ---
 
 ## Execution Log
@@ -388,6 +411,7 @@ trigger off, before adding it to that test.
 | Wave 2: 2.1, 2.2 (2026-12-06) | Two parallel fresh-context agents, disjoint files; coordinator pre-registered both in `Package.swift` and the harness list, reviewed both diffs and fixed one 2.1 finding (touchless gesture events) with a red-then-green test | Agents in isolated scratch builds (2.1: 14/14 + 19 neighbouring; 2.2: 15/15). Coordinator: `scripts/test-input-safety.sh --all` → 205/205 (175 + 15 monitor + 15 policy, now headless), rc 0. No Xcode app build (3.2 and 5.1 build) | `ac7c8a0` (2.1, 2.2) | Next: Wave 3, 3.1 then 3.2 (serial). X1 still open for the user |
 | Wave 3: 3.1, 3.2 (2026-12-06) | Serial (3.2 consumes 3.1's interface and edits the shared `@main` file): one fresh-context agent each. Coordinator first moved `HUDInvocationOwnership` out of `MousePlusApp.swift` (schedule repair), pre-registered 3.2's files in `Package.swift` and the harness list, and reviewed both diffs (no findings) | Coordinator: after 3.1 `--all` → 218/218; after 3.2 `--all` → 223/223, rc 0; `xcodebuild … -configuration Debug build` rc 0, BUILD SUCCEEDED, no warnings in touched files. Build not launched: intermediate (no Settings control yet), and the staged E1 Part B instance is running | `5333890` (3.1 + ownership move), `4d0b9b6` (3.2) | Next: Wave 4, 4.1 Settings section. X1 still open for the user |
 | Wave 4: 4.1 (2026-12-06) | Single task: one fresh-context agent (Sonnet). Coordinator first moved `TriggerOnboardingGuidance` out of the view (schedule repair), added `KeyCodeNames` to the package, pre-registered the new presentation file and suite, and reviewed the diff (no findings) | Agent: 3 suites 31/31; Debug `xcodebuild` BUILD SUCCEEDED, no warnings in touched files, not launched (intermediate). Coordinator: `scripts/test-input-safety.sh --all` → 239/239 (223 + 6 moved + 10 new) | `4734265` (4.1 + move) | Next: Wave 5, 5.1 and 5.2 (parallel), then 5.3. X1 still open for the user |
+| Wave 5: 5.1, 5.2, 5.3 (2026-12-06) | 5.1 coordinator (shared harness and DerivedData, one writer); 5.2 one fresh-context read-only `quality-reviewer` in parallel with 5.1; 5.3 coordinator in AppAtlas after 5.1 | 5.1: `--all` 239/239 rc 0; Debug build rc 0, not launched. 5.2: Blockers 0; F1 confirmed by coordinator (partly pre-existing), deferred to D1; NITs deferred. 5.3: section, caption, off/on states and onboarding wording verified by screenshot; helper cleaned up | see commit for Wave 5 | Next: D1 decision, then X2 live acceptance (fresh signed build handoff). X1 still open for the user |
 
 ---
 *Keep active while required work or acceptance is incomplete. On completion, archive with execution
