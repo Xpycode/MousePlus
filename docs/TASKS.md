@@ -18,9 +18,9 @@ its historical checkbox is retained, not counted as remediation progress.
   MultitouchSupport route on all 84 touch sequences. Tool: `scripts/spikes/three-finger-tap/`.
   Evidence and limits: [2026-12-06 Progress](sessions/2026-12-06.md#progress).
 
-- [ ] **Decide (user):** spec a three-finger tap trackpad trigger on the public route? Open points
-  for the spec: Look up conflict when the system's three-finger tap is on, palm rejection while
-  typing, external trackpads, and which permission the listen-only tap needs inside MousePlus.
+- [ ] **Three-finger tap trigger:** draft spec written 2026-12-06 on the user's go-ahead:
+  [specs/three-finger-tap-trigger.md](../specs/three-finger-tap-trigger.md). Next: the user answers
+  its six open questions, then `/make-plan`. No implementation is authorized yet.
 
 - [ ] **Inbox (2026-11-22):** in the Atlas helper, the Add App HUD picker didn't list Safari (Activity Monitor was listed). Check whether the picker skips Safari's location (`/Applications/Safari.app` is a cryptex-backed app) on a real desktop.
 

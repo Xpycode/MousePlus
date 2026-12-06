@@ -12,9 +12,9 @@
 ## Now
 
 - **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
-- **Focus:** Three-finger trackpad tap. The test-only spike passed on December 6: the public gesture-event route detected 35 of 35 taps with no false positives and matched the private multitouch framework on every touch. Awaiting your decision to spec it as a trigger. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
+- **Focus:** Three-finger trackpad tap trigger. The spike passed on December 6 (public gesture-event route: 35 of 35 taps, no false positives). A [draft spec](../specs/three-finger-tap-trigger.md) is written and awaits your answers to six open questions. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
 - **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** Decide whether to spec the three-finger tap trigger: [2026-12-06 spike result](sessions/2026-12-06.md#progress). Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
+- **Next:** Answer the open questions in the [three-finger tap spec](../specs/three-finger-tap-trigger.md#open-questions), then `/make-plan`. Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
 - **Execution:** [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (145/145 headless tests, app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume](sessions/2026-12-06.md#resume).
 
 ## Recent
@@ -68,6 +68,7 @@
 - Product and engineering rationale: `decisions.md`
 - Session history and handoffs: `sessions/_index.md`
 - Current tracker and backlog: `TASKS.md`
+- Three-finger tap trigger specification (draft): `../specs/three-finger-tap-trigger.md`
 - First-run trigger onboarding specification: `../specs/first-run-trigger-onboarding.md`
 - First-run trigger onboarding implementation plan: `plans/first-run-trigger-onboarding-implementation.md`
 - App-specific HUD signed-live completion: `sessions/2026-09-17.md`
