@@ -35,22 +35,38 @@ final class TestActionController {
         let resolved = Self.resolveContext(for: item, availability: contextAvailability)
         let validation = ActionValidation.validate(item, context: resolved.context)
         return TestActionPresentation(
-            isEnabled: validation.isValid && !isRunning,
+            isEnabled: validation.isValid && !isRunning && !resolved.blocksExecution,
             explanation: resolved.unavailableReason ?? validation.userFacingText,
             targetName: resolved.targetName
         )
+    }
+
+    /// Accessibility value for the Test Action button. `sourceLabel` names where
+    /// the item comes from (for example "from Global" or "only in Safari") and is
+    /// only added to a shown result; `nil` keeps the plain Global wording.
+    func accessibilityValue(
+        for displayedResult: SettingsActionResult?,
+        presentation: TestActionPresentation,
+        sourceLabel: String? = nil
+    ) -> String {
+        if let displayedResult {
+            let source = sourceLabel.map { " Item \($0)." } ?? ""
+            return "\(displayedResult.result.userFacingText).\(source) Activate to dismiss."
+        }
+        return presentation.explanation ?? (isRunning ? "Testing" : "Ready")
     }
 
     /// The persistence flush is deliberately part of this orchestration method:
     /// no caller can accidentally execute a dirty editor value first.
     func test(
         _ item: RingMenuItem,
-        contextAvailability: SettingsActionContextAvailability
+        contextAvailability: SettingsActionContextAvailability,
+        refresh: (() -> SettingsActionContextAvailability)? = nil
     ) async {
         guard !isRunning else { return }
         let resolved = Self.resolveContext(for: item, availability: contextAvailability)
         let validation = ActionValidation.validate(item, context: resolved.context)
-        guard validation.isValid else { return }
+        guard validation.isValid, !resolved.blocksExecution else { return }
 
         isRunning = true
         saveFailureMessage = nil
@@ -65,10 +81,15 @@ final class TestActionController {
             }
             return
         }
-        // Context can become stale while a save is in flight. The provider gives
-        // us value snapshots, so the service still validates the exact snapshot
-        // that the pane named before performing any side effect.
-        let result = await actionService.execute(item, context: resolved.context)
+        // Keep the recipient shown at click time even if focus or the profile changes during save.
+        let latest = refresh.map { Self.resolveContext(for: item, availability: $0()) } ?? resolved
+        guard !latest.blocksExecution, latest.unavailableReason == nil,
+              latest.context.frontmostPID == resolved.context.frontmostPID else {
+            let message = latest.unavailableReason ?? "The test recipient changed. Check the recipient and try again."
+            displayedResult = await resultRouter.routeSettingsResult(.failed(message: message), for: item.id)
+            return
+        }
+        let result = await actionService.execute(item, context: latest.context)
         displayedResult = await resultRouter.routeSettingsResult(result, for: item.id)
     }
 
@@ -97,13 +118,35 @@ final class TestActionController {
     private static func resolveContext(
         for item: RingMenuItem,
         availability: SettingsActionContextAvailability
-    ) -> (context: ActionContext, targetName: String?, unavailableReason: String?) {
-        guard item.actionType == .windowSnap else { return (.init(), nil, nil) }
-        switch availability {
-        case .available(let target, let context): return (context, target.name, nil)
-        case .unavailable(let reason): return (.init(), nil, reason)
+    ) -> ResolvedTestContext {
+        if case .profileAppClosed(let reason) = availability {
+            return ResolvedTestContext(unavailableReason: reason, blocksExecution: true)
+        }
+        switch item.actionType {
+        case .windowSnap, .sendKeystroke:
+            switch availability {
+            case .available(let target, var context):
+                if item.actionType == .sendKeystroke {
+                    context.returnsFocusToTarget = true
+                    context.keystrokeDestination = .process(target.processIdentifier)
+                }
+                return ResolvedTestContext(context: context, targetName: target.name)
+            case .unavailable(let reason), .profileAppClosed(let reason):
+                return ResolvedTestContext(unavailableReason: reason, blocksExecution: true)
+            }
+        default:
+            return ResolvedTestContext()
         }
     }
+}
+
+private struct ResolvedTestContext {
+    var context = ActionContext()
+    var targetName: String?
+    var unavailableReason: String?
+    /// Validation alone cannot reject a keystroke without a target, because the
+    /// live ring may legitimately post one to whatever is frontmost.
+    var blocksExecution = false
 }
 
 struct TestActionPresentation: Equatable {

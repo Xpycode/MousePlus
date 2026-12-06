@@ -139,10 +139,7 @@ final class MouseButtonTriggerMonitor {
         // Let the Settings recorder see an existing binding without opening the
         // HUD. Still balance a press that we already consumed before recording.
         guard isPressed || !TriggerRecorderService.isRecordingMouseButton else { return false }
-        let location = CGPoint(
-            x: event.location.x,
-            y: (NSScreen.screens.first?.frame.maxY ?? 0) - event.location.y
-        )
+        let location = Self.cocoaScreenPoint(fromQuartz: event.location)
         switch type {
         case .otherMouseDown:
             guard !isPressed else { return true }
@@ -159,5 +156,14 @@ final class MouseButtonTriggerMonitor {
         default:
             return false
         }
+    }
+
+    /// Quartz event locations are top-left based on the main display; AppKit
+    /// screen coordinates are bottom-left based on the same display.
+    nonisolated static func cocoaScreenPoint(
+        fromQuartz point: CGPoint,
+        mainDisplayHeight: CGFloat = CGDisplayBounds(CGMainDisplayID()).height
+    ) -> CGPoint {
+        CGPoint(x: point.x, y: mainDisplayHeight - point.y)
     }
 }

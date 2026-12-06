@@ -16,6 +16,7 @@ struct MenuItemsPane: View {
     @State private var testActionController: TestActionController
     @State private var showingAppHUDPicker = false
     @State private var profileMessage: String?
+    @State private var showingHiddenItems = false
 
     init(coordinator: SettingsWorkspaceCoordinator, requestedItemID: Binding<UUID?> = .constant(nil)) {
         self.coordinator = coordinator
@@ -30,13 +31,18 @@ struct MenuItemsPane: View {
             MenuEditorWorkspace(
                 model: coordinator.menuEditorModel,
                 appearance: coordinator.configuration.appearance,
+                appName: editedAppName,
                 onReset: resetMenuItems,
+                onSetFollowsGlobal: setFollowsGlobal,
                 actionAccessory: {
                     if let selectedItem {
                         TestActionControl(
                             item: selectedItem,
-                            contextAvailability: contextProvider.availability,
-                            controller: testActionController
+                            contextAvailability: {
+                                contextProvider.availability(for: coordinator.selectedHUDProfile, appName: editedAppName)
+                            },
+                            controller: testActionController,
+                            sourceLabel: selectedItemSourceLabel
                         )
                     }
                 },
@@ -52,10 +58,14 @@ struct MenuItemsPane: View {
         .frame(minWidth: 880, minHeight: 600)
         .onChange(of: coordinator.menuEditorModel.inner) { _, _ in
             dismissTestResultForEditedSelection()
-            coordinator.menuItemsDidChange()
+            if !coordinator.menuEditorModel.isEditingAppHUD { coordinator.menuItemsDidChange() }
         }
         .onChange(of: coordinator.menuEditorModel.middle) { _, _ in
             dismissTestResultForEditedSelection()
+            if !coordinator.menuEditorModel.isEditingAppHUD { coordinator.menuItemsDidChange() }
+        }
+        .onChange(of: coordinator.menuEditorModel.inheritanceEditState) { _, _ in
+            // Customize, Revert Order and ring locks can leave every visible item identical.
             coordinator.menuItemsDidChange()
         }
         .onChange(of: coordinator.menuEditorModel.hudCustomization) { _, _ in
@@ -85,6 +95,7 @@ struct MenuItemsPane: View {
                     profileMessage = nil
                     showingAppHUDPicker = true
                 }
+                .fixedSize()
 
                 AppKitButton(
                     title: "Delete…",
@@ -93,6 +104,11 @@ struct MenuItemsPane: View {
                     accessibilityIdentifier: "menuItems.profile.delete"
                 ) {
                     confirmDeleteSelectedAppHUD()
+                }
+                .fixedSize()
+
+                if coordinator.menuEditorModel.isEditingAppHUD {
+                    hiddenItemsButton
                 }
 
                 Spacer(minLength: 8)
@@ -105,7 +121,7 @@ struct MenuItemsPane: View {
             }
 
             MenuItemsProfileLabel(
-                text: "New App HUDs copy Global once; later edits stay independent.",
+                text: "App HUDs follow Global until you edit an item.",
                 style: .secondary,
                 accessibilityIdentifier: "menuItems.profile.copyExplanation"
             )
@@ -115,6 +131,10 @@ struct MenuItemsPane: View {
                 style: .secondaryWrapping,
                 accessibilityIdentifier: "menuItems.profile.semantics"
             )
+
+            ForEach(coordinator.overflowWarnings, id: \.self) { warning in
+                overflowWarningRow(warning)
+            }
 
             if let profileMessage {
                 Text(profileMessage)
@@ -131,12 +151,111 @@ struct MenuItemsPane: View {
         coordinator.profileTitle(coordinator.selectedHUDProfile)
     }
 
+    /// Opens the list of Global items hidden in the selected App HUD (AC10, AC11).
+    private var hiddenItemsButton: some View {
+        let count = coordinator.menuEditorModel.hiddenItems.count
+        return AppKitButton(
+            title: "Hidden Items (\(count))…",
+            isEnabled: count > 0,
+            accessibilityLabel: "Hidden Items in \(selectedProfileTitle) HUD, \(count)",
+            accessibilityIdentifier: "menuItems.profile.hiddenItems"
+        ) {
+            showingHiddenItems = true
+        }
+        .fixedSize()
+        .popover(isPresented: $showingHiddenItems, arrowEdge: .bottom) {
+            hiddenItemsList
+        }
+    }
+
+    private var hiddenItemsList: some View {
+        let model = coordinator.menuEditorModel
+        let rows = [EditorBand.inner, .middle].flatMap { band in
+            model.hiddenItems(band: band).map { (band: band, item: $0) }
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            MenuItemsProfileLabel(
+                text: "Hidden in \(selectedProfileTitle) HUD",
+                style: .headline,
+                accessibilityIdentifier: "menuItems.profile.hiddenItems.title"
+            )
+            if rows.isEmpty {
+                MenuItemsProfileLabel(
+                    text: "No hidden items.",
+                    style: .secondary,
+                    accessibilityIdentifier: "menuItems.profile.hiddenItems.empty"
+                )
+            }
+            ForEach(rows.indices, id: \.self) { index in
+                let row = rows[index]
+                let name = row.item.label.isEmpty ? "(no label)" : row.item.label
+                let ring = row.band == .inner ? "inner" : "middle"
+                HStack(spacing: 8) {
+                    MenuItemsProfileLabel(
+                        text: "\(name) (\(ring) ring)",
+                        style: .body,
+                        accessibilityIdentifier: "menuItems.profile.hiddenItems.label.\(row.item.id.uuidString)"
+                    )
+                    Spacer(minLength: 12)
+                    AppKitButton(
+                        title: "Show",
+                        accessibilityLabel: "Show \(name) in \(selectedProfileTitle) HUD",
+                        accessibilityIdentifier: "menuItems.profile.hiddenItems.show.\(row.item.id.uuidString)"
+                    ) {
+                        model.show(hidden: row.item, band: row.band)
+                        if model.hiddenItems.isEmpty { showingHiddenItems = false }
+                    }
+                    .fixedSize()
+                }
+            }
+        }
+        .padding(12)
+        .frame(minWidth: 260, alignment: .leading)
+    }
+
+    private func overflowWarningRow(_ warning: SettingsWorkspaceCoordinator.AppHUDOverflowWarning) -> some View {
+        let app = coordinator.profileTitle(.app(bundleIdentifier: warning.bundleIdentifier))
+        let ring = warning.band == .inner ? "inner" : warning.band == .middle ? "middle" : "outer"
+        let noun = warning.count == 1 ? "item" : "items"
+        let text = "Not enough space in \(app) HUD's \(ring) ring: \(warning.count) \(noun) not shown"
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            MenuItemsProfileLabel(
+                text: text,
+                style: .secondaryWrapping,
+                accessibilityIdentifier: "menuItems.profile.overflow.\(warning.bundleIdentifier).\(ring)"
+            )
+        }
+    }
+
+    /// The selected App HUD's name for preview labels; `nil` in Global.
+    private var editedAppName: String? {
+        coordinator.menuEditorModel.isEditingAppHUD ? coordinator.profileTitle(coordinator.selectedHUDProfile) : nil
+    }
+
+    /// Where the selected item comes from, for Test Action (AC12b); `nil` in Global.
+    /// A sub-item reports its top-level item's origin.
+    private var selectedItemSourceLabel: String? {
+        let model = coordinator.menuEditorModel
+        guard model.isEditingAppHUD,
+              let selection = model.selection, let itemID = selection.itemID,
+              let origin = model.origin(of: itemID, band: selection.band) else { return nil }
+        let app = coordinator.profileTitle(coordinator.selectedHUDProfile)
+        switch origin {
+        case .inherited: return "from Global"
+        case .customized: return "customized for \(app)"
+        case .appOnly: return "only in \(app)"
+        }
+    }
+
     private var profileSemantics: String {
         if coordinator.selectedAppHUDBundleIdentifier == nil {
             return "Reset restores Global items and shared HUD customization to defaults. "
                 + "Restore Backup replaces Global items, every App HUD, and shared HUD customization."
         }
-        return "Reset copies current Global items into \(selectedProfileTitle) HUD; shared HUD customization is unchanged. "
+        return "Reset makes \(selectedProfileTitle) HUD follow Global again, removing its customized, hidden and app-only items and its own order; shared HUD customization is unchanged. "
             + "Restore Backup replaces Global items, every App HUD, and shared HUD customization."
     }
 
@@ -150,11 +269,11 @@ struct MenuItemsPane: View {
         showingAppHUDPicker = false
         switch coordinator.createAppHUD(forBundleIdentifier: bundleIdentifier) {
         case .created:
-            profileMessage = "Added \(name) HUD as an independent copy of Global. It will apply after Saved."
+            profileMessage = "Added \(name) HUD. It follows Global until you edit an item, and will apply after Saved."
         case .selectedExisting:
             profileMessage = "\(selectedProfileTitle) HUD already existed and was selected without being overwritten."
         case .replacedUnavailable:
-            profileMessage = "Replaced the unreadable \(name) HUD with a copy of Global. It will apply after Saved."
+            profileMessage = "Replaced the unreadable \(name) HUD with one that follows Global. It will apply after Saved."
         case .rejected:
             profileMessage = "Could not add an App HUD for \(bundleIdentifier). No changes were saved."
         }
@@ -181,6 +300,36 @@ struct MenuItemsPane: View {
             confirmTitle: "Restore Menu Items"
         ) {
             Task { _ = await coordinator.restoreMenuItemsFromBackup() }
+        }
+    }
+
+    private func setFollowsGlobal(_ enabled: Bool, for band: EditorBand) {
+        let model = coordinator.menuEditorModel
+        guard model.isEditingAppHUD, model.followsGlobal(band) != enabled else { return }
+        let profile = coordinator.selectedHUDProfile
+        let apply = {
+            guard self.coordinator.selectedHUDProfile == profile else { return }
+            model.setFollowsGlobal(enabled, for: band)
+            // A clean ring can change its lock without changing a single item.
+            self.coordinator.menuItemsDidChange()
+        }
+        if enabled, let information = model.globalRingConfirmation(for: band) {
+            let name = band == .inner ? "inner" : "middle"
+            presentConfirmation(
+                message: "Use Global \(name) ring for \(selectedProfileTitle)?",
+                information: information,
+                confirmTitle: "Use Global \(name) ring"
+            ) {
+                guard coordinator.selectedHUDProfile == profile else { return }
+                // An autosave can reload this profile while the sheet is open.
+                if model.globalRingConfirmation(for: band) != information {
+                    setFollowsGlobal(enabled, for: band)
+                } else {
+                    apply()
+                }
+            }
+        } else {
+            apply()
         }
     }
 
@@ -307,6 +456,7 @@ private struct MenuItemsProfileLabel: NSViewRepresentable {
         case headline
         case secondary
         case secondaryWrapping
+        case body
     }
 
     let text: String
@@ -321,13 +471,45 @@ private struct MenuItemsProfileLabel: NSViewRepresentable {
 
     func updateNSView(_ label: NSTextField, context: Context) {
         label.stringValue = text
-        label.font = style == .headline
-            ? .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-            : .systemFont(ofSize: NSFont.smallSystemFontSize)
-        label.textColor = style == .headline ? .labelColor : .secondaryLabelColor
-        label.maximumNumberOfLines = style == .secondaryWrapping ? 2 : 1
-        label.lineBreakMode = style == .secondaryWrapping ? .byWordWrapping : .byTruncatingTail
+        switch style {
+        case .headline:
+            label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+            label.textColor = .labelColor
+        case .body:
+            label.font = .systemFont(ofSize: NSFont.systemFontSize)
+            label.textColor = .labelColor
+        case .secondary, .secondaryWrapping:
+            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.textColor = .secondaryLabelColor
+        }
+        label.maximumNumberOfLines = wraps ? 0 : 1
+        label.lineBreakMode = wraps ? .byWordWrapping : .byTruncatingTail
+        label.cell?.wraps = wraps
+        label.cell?.truncatesLastVisibleLine = !wraps
+        // A truncated single-line label (for example a long app name) still
+        // exposes its full text on hover and to VoiceOver.
+        label.toolTip = wraps ? nil : text
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.setAccessibilityLabel(text)
         label.setAccessibilityIdentifier(accessibilityIdentifier)
     }
+
+    /// An `NSTextField` reports a single-line intrinsic size, so SwiftUI would
+    /// lay it out on one line and clip it. Measure against the offered width
+    /// instead: wrapping labels grow taller, single-line labels truncate.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView label: NSTextField, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0, let cell = label.cell else {
+            return nil
+        }
+        if wraps {
+            let fitted = cell.cellSize(
+                forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude)
+            )
+            return CGSize(width: width, height: ceil(fitted.height))
+        }
+        let natural = cell.cellSize
+        return CGSize(width: min(ceil(natural.width), width), height: ceil(natural.height))
+    }
+
+    private var wraps: Bool { style == .secondaryWrapping }
 }

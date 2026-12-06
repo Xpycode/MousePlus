@@ -71,6 +71,72 @@ final class TestActionControllerTests: XCTestCase {
         XCTAssertEqual(unavailable.explanation, "Return from another app first.")
     }
 
+    func testKeystrokeTargetsRememberedAppAndHandsFocusBack() async {
+        let events = TestActionEvents()
+        let coordinator = makeCoordinator(TestActionPersistence(configuration: Configuration()))
+        await coordinator.load()
+        let executor = TestActionExecutor(events: events, result: .completed)
+        let controller = TestActionController(coordinator: coordinator, actionService: executor)
+        let item = keystrokeItem()
+        let availability = SettingsActionContextAvailability.available(
+            target: SettingsActionTarget(name: "Safari", processIdentifier: 42),
+            context: ActionContext(frontmostPID: 42)
+        )
+
+        let presentation = controller.presentation(for: item, contextAvailability: availability)
+        XCTAssertTrue(presentation.isEnabled)
+        XCTAssertEqual(presentation.targetName, "Safari")
+
+        await controller.test(item, contextAvailability: availability)
+        let context = await executor.lastContext
+        XCTAssertEqual(context?.frontmostPID, 42)
+        XCTAssertEqual(context?.returnsFocusToTarget, true)
+        XCTAssertEqual(context?.keystrokeDestination, .process(42))
+    }
+
+    func testKeystrokeWithoutTargetIsDisabledAndNotSent() async {
+        let events = TestActionEvents()
+        let coordinator = makeCoordinator(TestActionPersistence(configuration: Configuration()))
+        await coordinator.load()
+        let executor = TestActionExecutor(events: events, result: .completed)
+        let controller = TestActionController(coordinator: coordinator, actionService: executor)
+        let item = keystrokeItem()
+        let availability = SettingsActionContextAvailability.unavailable(reason: "No target.")
+
+        let presentation = controller.presentation(for: item, contextAvailability: availability)
+        XCTAssertFalse(presentation.isEnabled)
+        XCTAssertEqual(presentation.explanation, "No target.")
+
+        await controller.test(item, contextAvailability: availability)
+        let recordedEvents = await events.snapshot()
+        XCTAssertFalse(recordedEvents.contains("execute"))
+    }
+
+    func testProfileClosureBlocksDirectActionAndCancelsKeystrokeDuringSave() async {
+        let events = TestActionEvents()
+        let coordinator = makeCoordinator(TestActionPersistence(configuration: Configuration()))
+        await coordinator.load()
+        let controller = TestActionController(
+            coordinator: coordinator, actionService: TestActionExecutor(events: events, result: .completed)
+        )
+        let closed = SettingsActionContextAvailability.profileAppClosed(reason: "Open Safari.")
+        XCTAssertFalse(controller.presentation(for: directItem(), contextAvailability: closed).isEnabled)
+        let shown = SettingsActionContextAvailability.available(
+            target: .init(name: "Safari", processIdentifier: 42), context: .init(frontmostPID: 42)
+        )
+        await controller.test(keystrokeItem(), contextAvailability: shown, refresh: { closed })
+        let recorded = await events.snapshot()
+        XCTAssertTrue(recorded.isEmpty)
+        XCTAssertEqual(controller.displayedResult?.result, .failed(message: "Open Safari."))
+    }
+
+    private func keystrokeItem() -> RingMenuItem {
+        RingMenuItem(
+            label: "Copy", icon: "doc.on.doc", actionType: .sendKeystroke,
+            actionData: "", keystrokePayload: .key(keyCode: 8, modifiers: 1 << 20)
+        )
+    }
+
     func testContainersAndUnavailableActionsCannotExecuteOrReportSuccess() async {
         let events = TestActionEvents()
         let coordinator = makeCoordinator(TestActionPersistence(configuration: Configuration()))
@@ -121,6 +187,58 @@ final class TestActionControllerTests: XCTestCase {
         XCTAssertNil(secondController.displayedResult)
         let retained = await router.settingsResult(for: item.id)
         XCTAssertNil(retained)
+    }
+
+    func testSourceLabelIsAddedToResultAccessibilityValue() {
+        let controller = TestActionController(
+            coordinator: makeCoordinator(TestActionPersistence(configuration: Configuration()))
+        )
+        let result = SettingsActionResult(itemID: UUID(), result: .failed(message: "Denied"))
+        let presentation = TestActionPresentation(isEnabled: true, explanation: nil, targetName: nil)
+
+        XCTAssertEqual(
+            controller.accessibilityValue(
+                for: result, presentation: presentation, sourceLabel: "customized for Safari"
+            ),
+            "Denied. Item customized for Safari. Activate to dismiss."
+        )
+        XCTAssertEqual(
+            controller.accessibilityValue(
+                for: result, presentation: presentation, sourceLabel: "only in Safari"
+            ),
+            "Denied. Item only in Safari. Activate to dismiss."
+        )
+    }
+
+    func testNilSourceLabelLeavesAccessibilityValueUnchanged() {
+        let controller = TestActionController(
+            coordinator: makeCoordinator(TestActionPersistence(configuration: Configuration()))
+        )
+        let result = SettingsActionResult(itemID: UUID(), result: .failed(message: "Denied"))
+        let ready = TestActionPresentation(isEnabled: true, explanation: nil, targetName: nil)
+        let explained = TestActionPresentation(
+            isEnabled: false, explanation: "No target.", targetName: nil
+        )
+
+        XCTAssertEqual(
+            controller.accessibilityValue(for: result, presentation: ready, sourceLabel: nil),
+            "Denied. Activate to dismiss."
+        )
+        XCTAssertEqual(
+            controller.accessibilityValue(for: result, presentation: ready),
+            "Denied. Activate to dismiss."
+        )
+        XCTAssertEqual(controller.accessibilityValue(for: nil, presentation: ready), "Ready")
+        XCTAssertEqual(
+            controller.accessibilityValue(for: nil, presentation: explained), "No target."
+        )
+        // Before a result exists, the source label does not alter the status wording.
+        XCTAssertEqual(
+            controller.accessibilityValue(
+                for: nil, presentation: ready, sourceLabel: "from Global"
+            ),
+            "Ready"
+        )
     }
 
     private func directItem() -> RingMenuItem {
@@ -176,7 +294,10 @@ private actor TestActionExecutor: TestActionExecuting {
         self.result = result
     }
 
+    private(set) var lastContext: ActionContext?
+
     func execute(_ item: RingMenuItem, context: ActionContext) async -> ActionExecutionResult {
+        lastContext = context
         await events.append("execute")
         return result
     }

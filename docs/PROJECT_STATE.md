@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** 2026-11-15
+**Last updated:** 2026-12-06
 
 ## Identity
 
@@ -12,12 +12,14 @@
 ## Now
 
 - **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
-- **Focus:** Permission-loss remediation revision 2: E1 Part A passed; Part B (one real revocation, daily account, local kill timer) authorized and prepared, not yet run.
+- **Focus:** Permission-loss remediation revision 2, now merged with `main` (App HUD inheritance, Use Global ring, Nov 18–27 M4 Pro work). E1 Part B, the only open gate, runs on the merged build.
 - **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** Run E1 Part B, short version ([checklist](plans/permission-loss-e1-partb-handoff.md), top box). First confirm mouse button 4 opens the HUD. Then arm `/Users/Shared/MousePlus-E1B/guard.sh sim 60`, toggle MousePlus OFF, type and click until `done`, toggle back ON and report.
+- **Next:** Run E1 Part B on the merged build (`fix/hud-live-remediation`, merge of 2026-12-06): handoff in [2026-12-06](sessions/2026-12-06.md). Then fast-forward `main`. Trackpad trigger (three-finger click/tap) is a candidate spec after Part B.
 - **Execution:** [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete (R0–R6; 143/143 headless tests, Debug build succeeded, not launched); E1 Part A passed, Part B authorized and prepared, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-11-15 Resume](sessions/2026-11-15.md#resume).
 
 ## Recent
+
+- **2026-12-06 Merge with main:** The two Macs had diverged (branch Nov 13–15, `main` Nov 18–27). Merged `main` into the branch: kept the permission-safe mouse tap (no silent re-enable, no passive fallback) over main's re-implementation, adopted main's stateless editor preview and coordinate helper, and kept the sidebar profile tree instead of main's profile popup. Ring edits notify synchronously only in Global; App HUDs keep main's path. App and test bundle build; 145/145 headless tests pass; app-hosted suites not run (they launch the app).
 
 - **2026-11-15 E1 Part B prepared:** You authorized one real permission revocation. The staged build, a kill timer that fires with no input, and a short checklist for your own account are ready; the Wave 5 build is running. Not yet run.
 
@@ -39,7 +41,8 @@
 - **HUD Motion v1:** 5/5 waves complete; automated checks and independent review passed, with overall signed-live acceptance from the user.
 - **HUD Opening Styles:** 7/7 tasks complete and signed-live verified on the supported BetterMouse-to-keyboard route. VoiceOver, direct MousePlus mouse triggering and the broad device/geometry performance matrix are deferred before release and remain untested.
 - **App-specific HUDs:** 5/5 implementation waves and signed-live Finder/Global acceptance complete on the supported BetterMouse-to-keyboard route.
-- **Trigger backend:** Keyboard and standard mouse paths work; advanced Logitech HID++ support remains undecided.
+- **Trigger backend:** Keyboard and standard mouse paths work (the mouse trigger button is consumed, not passed to other apps); advanced Logitech HID++ support remains undecided. Trackpad trigger not started.
+- **App HUD inheritance:** complete (from `main`); 11/11 tasks, Atlas and user live acceptance passed on `main` before the merge. [Use Global ring](plans/use-global-ring.md) complete, 4/4 tasks.
 - **Selected plan:** Permission-loss remediation revision 2: 7/7 implementation/verification tasks complete (R0–R6), G1 passed, E1 Part A passed, E1 open. Prior onboarding: 7/7 implementation/remediation tasks complete, E1 FAILED/open. Nine backlog items (one new: sidebar type-select for G).
 
 ## Risks and Backlog

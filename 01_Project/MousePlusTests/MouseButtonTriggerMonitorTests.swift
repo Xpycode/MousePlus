@@ -3,6 +3,23 @@ import XCTest
 @testable import MousePlus
 
 final class MouseButtonTriggerMonitorTests: XCTestCase {
+    func testQuartzTopLeftPointConvertsToCocoaBottomLeft() {
+        let point = MouseButtonTriggerMonitor.cocoaScreenPoint(
+            fromQuartz: CGPoint(x: 120, y: 100),
+            mainDisplayHeight: 1080
+        )
+        XCTAssertEqual(point, CGPoint(x: 120, y: 980))
+    }
+
+    func testPointsAboveMainDisplayKeepNegativeQuartzMeaning() {
+        // A secondary display above the main one has negative Quartz y.
+        let point = MouseButtonTriggerMonitor.cocoaScreenPoint(
+            fromQuartz: CGPoint(x: -300, y: -200),
+            mainDisplayHeight: 1080
+        )
+        XCTAssertEqual(point, CGPoint(x: -300, y: 1280))
+    }
+
     @MainActor
     func testConsumesConfiguredPressDragReleaseButLeavesOtherButtonsAlone() async throws {
         let tap = FakeMouseTriggerTap()
@@ -24,7 +41,7 @@ final class MouseButtonTriggerMonitorTests: XCTestCase {
         XCTAssertTrue(try tap.send(.otherMouseUp, button: 4))
         XCTAssertFalse(try tap.send(.otherMouseUp, button: 4))
         XCTAssertEqual(received, ["down", "drag", "up"])
-        XCTAssertEqual(points, Array(repeating: CGPoint(x: 125, y: (NSScreen.screens.first?.frame.maxY ?? 0) - 250), count: 3))
+        XCTAssertEqual(points, Array(repeating: MouseButtonTriggerMonitor.cocoaScreenPoint(fromQuartz: CGPoint(x: 125, y: 250)), count: 3))
     }
 
     @MainActor

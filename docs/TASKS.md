@@ -2,9 +2,38 @@
 
 > **Persistent task tracker.** Lives in `docs/`. Progress syncs to PROJECT_STATE.md.
 
+## Active plan
+
+[Permission-loss remediation, revision 2](plans/permission-loss-implementation.md): R0–R6 done
+(7/7), G1 passed; E1 open: Part A passed 2026-11-13, Part B authorized, pending. Plan owns status/evidence. Original onboarding E1 below remains failed/open;
+its historical checkbox is retained, not counted as remediation progress.
+[Use Global ring](plans/use-global-ring.md) is complete (merged from `main` on 2026-12-06).
+
 ## Backlog
 <!-- Ideas and future work. Added by /interview, user input, or discovered during development. -->
 <!-- Priority: top = highest, bottom = lowest -->
+
+- [ ] **Inbox (2026-11-22):** in the Atlas helper, the Add App HUD picker didn't list Safari (Activity Monitor was listed). Check whether the picker skips Safari's location (`/Applications/Safari.app` is a cryptex-backed app) on a real desktop.
+
+- [ ] **Pre-existing test failure:** `WorkspaceAccessibilityTests.testFillUnusedSlotsUsesNativeCheckboxAndUpdatesSharedCustomization`
+  fails with `XCTAssertEqual failed: ("[]") is not equal to ("[...Field.menuItems]")`. It also fails
+  at e456859, before the App HUD inheritance work (checked 2026-11-22), so it isn't a regression from it.
+  [2026-11-21 session](sessions/2026-11-21.md#progress).
+
+- [ ] Explore a draggable MousePlus app icon on the welcome screen for Accessibility setup.
+  The user would drag it into the Accessibility list in System Settings, then enable MousePlus.
+  In a future session, check which supported macOS versions accept this drop.
+
+- [ ] Fix the silent **Request Access…** button in Settings → Triggers → Keystroke posting.
+  On November 27 the user saw no response. After they manually enabled MousePlus in Input
+  Monitoring, the warning disappeared. The button calls `CGRequestPostEventAccess()` and
+  rechecks permission. A simulated denial confirmed the state stays denied and the UI offers no
+  further guidance. Calculator Copy now passes in both Settings profiles. The outstanding work is
+  to explain a persistent denial and verify recovery. [Delivery check](sessions/2026-11-27.md#test-action-recipients)
+
+- [ ] Test HID++ button diversion next to BetterMouse (MX Master 3S gesture button `0x00C3`) to
+  settle the Logitech trigger-backend question; then spec a minimal Swift port. Call sequence,
+  control IDs and pitfalls: [OPENLOGI_REFERENCE.md](OPENLOGI_REFERENCE.md). Added 2026-11-21.
 
 - [ ] Diagnose intermittent Settings window dragging failure. User reported recurrence on
   November 10 in the latest profile-tree build; graceful restart restored dragging. The
@@ -33,6 +62,10 @@
   branch/configuration combinations, and smoothness on other supported Macs. Explicitly deferred
   by the user on 2026-09-11; untested, not failed.
 
+- [ ] Dedicate future design sessions to how MousePlus looks in use. Explore translucency,
+  gradients and glass materials in the radial menu and Settings. Compare how clearly the
+  menu, labels and selected slice read over light, dark and visually busy windows.
+
 - [ ] Show a visible cue when MousePlus is suspended after a permission loss it could not relaunch
   from (rate-limited, failed flush or failed launch): for example a status-item tooltip or menu
   line pointing to Restart. Raised by the permission-loss R5 review on 2026-11-13
@@ -47,15 +80,6 @@
   while R, T and S work. Likely standard sidebar type-select (searches from the selected row,
   wraps). Typing "ge" quickly should reach General. Decide whether repeated single letters
   should cycle between matches. Reported during permission-loss E1 Part A, 2026-11-13. Low priority.
-
-Color-well remediation moved into the active plan as R2 on 2026-11-07;
-automated checks and November 7 live confirmation passed; onboarding E1 remains separate.
-
-## Active plan
-
-[Permission-loss remediation, revision 2](plans/permission-loss-implementation.md): R0–R6 done
-(7/7), G1 passed; E1 open: Part A passed 2026-11-13, Part B authorized, pending. Plan owns status/evidence. Original onboarding E1 below remains failed/open;
-its historical checkbox is retained, not counted as remediation progress.
 
 ## Current Sprint
 <!-- Active work. Populated by /plan or /execute. Keep focused (3-7 tasks). -->

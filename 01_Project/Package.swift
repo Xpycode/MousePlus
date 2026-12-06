@@ -11,6 +11,7 @@ let package = Package(
             sources: [
                 "Models/ActionType.swift",
                 "Models/AppHUDProfile.swift",
+                "Models/AppHUDResolver.swift",
                 "Models/Configuration.swift",
                 "Models/HIDDeviceSnapshot.swift",
                 "Models/HUDColor.swift",

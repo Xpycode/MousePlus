@@ -4,6 +4,56 @@ This file tracks the WHY behind technical and design decisions.
 
 ---
 
+## 2026-11-27 - Address Settings test keystrokes to the displayed app
+
+Settings previously restored focus before posting a keystroke through the system event tap. Calculator regained focus and MousePlus reported success, but the clipboard still held its previous value. Naming a recipient in Settings requires both keyboard events to reach the same process, even when focus changes during a save.
+
+Global takes its recipient from the last active external app. An app profile resolves its own running process by bundle identifier. Settings checks the recipient again after saving and addresses key-down and key-up to that process. A closed profile app disables testing until it reopens. [Calculator delivery checks](sessions/2026-11-27.md#test-action-recipients)
+
+---
+
+## 2026-11-27 - Draw and select editor wedges from the same profile
+
+The Menu Items inspector counted six saved Global items while the preview showed the four built-in samples. The earlier fix remounted the editor after loading. Each mount still created a sample menu and relied on a later callback to copy the edited profile into it.
+
+The editor now gives the shared wedge renderer and its click handlers one snapshot of the current profile per frame. This keeps item identity, appearance and geometry together across Global edits and app-specific overrides. The live HUD keeps its interaction model and both surfaces reuse the same geometry and styling rules. Regression coverage compares the drawn glyphs and fills with the live renderer and checks which item each click selects. [Verification](sessions/2026-11-27.md#menu-items-preview-repair)
+
+---
+
+## 2026-11-22 - Per-ring "Use Global ring" switch for App HUDs
+
+**Context:** During E2 live acceptance, the migrated Safari HUD kept a customized Copy item with
+no keystroke (correct under AC16), so Copy failed in Safari. The user wants a coarser rule,
+"inner ring global, middle ring app-specific", rather than reverting items one by one.
+
+**Options:** (1) Per-item Revert to Global only; (2) smarter migration that inherits
+incomplete app items; (3) a per-ring checkbox that locks a ring to Global. For (3): block edits
+while it's on, or auto-untick and customize on edit.
+
+**Decision:** Option 3, with edits **blocked** while it's on, so the checkbox always means exactly
+what it says. Turning it on removes that ring's customizations after confirmation. Spec
+addendum: `specs/app-hud-inheritance.md` AC20–AC27. Not planned yet.
+
+---
+
+## 2026-11-22 - App HUD slots inherit from Global unless overridden
+
+**Context:** An App HUD is a one-time copy of the Global HUD; later Global edits never reach it.
+The user recorded Cmd+C on the Global Copy item, then used the ring in Safari, which has its own
+App HUD whose Copy item had no keystroke. The ring failed with "Send Keystroke needs action
+details" and the user reasonably expected Global to apply. The existing hint ("New App HUDs copy
+Global once; later edits stay independent") was not enough.
+
+**Options:** (1) Keep copies, but warn when a Global edit doesn't reach App HUDs and offer to
+apply it there too; (2) per-slot inheritance: App HUD slots follow Global until edited for that app.
+
+**Decision:** Option 2, chosen by the user. It matches user expectations and the existing per-item
+Inherit pattern (wedge/icon color). Needs a spec first: storage model, migration of existing App
+HUDs (a slot identical to Global becomes inheriting), editor controls to override/revert a slot,
+and interaction with the external-change guards. Not started.
+
+---
+
 ## 2026-11-13 - Authorize one real revocation for permission-loss E1 Part B
 
 **Context:** E1 Part A passed with permission ON. Closing E1 needs either a real revocation or
