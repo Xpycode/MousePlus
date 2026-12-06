@@ -9,6 +9,10 @@
 its historical checkbox is retained, not counted as remediation progress.
 [Use Global ring](plans/use-global-ring.md) is complete (merged from `main` on 2026-12-06).
 
+[Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md): planned 2026-12-06,
+0/13 tasks, external checks X1–X5 open. First ready: Wave 1 (1.1–1.5, no prerequisites).
+Execution is requested for the next session and has not started. The plan owns status and evidence.
+
 ## Backlog
 <!-- Ideas and future work. Added by /interview, user input, or discovered during development. -->
 <!-- Priority: top = highest, bottom = lowest -->
@@ -18,9 +22,9 @@ its historical checkbox is retained, not counted as remediation progress.
   MultitouchSupport route on all 84 touch sequences. Tool: `scripts/spikes/three-finger-tap/`.
   Evidence and limits: [2026-12-06 Progress](sessions/2026-12-06.md#progress).
 
-- [ ] **Three-finger tap trigger:** draft spec written 2026-12-06 on the user's go-ahead:
-  [specs/three-finger-tap-trigger.md](../specs/three-finger-tap-trigger.md). Next: the user answers
-  its six open questions, then `/make-plan`. No implementation is authorized yet.
+- **Three-finger tap trigger:** moved to its own plan on 2026-12-06 (see Active plan above);
+  spec [specs/three-finger-tap-trigger.md](../specs/three-finger-tap-trigger.md), all six user
+  questions answered. Status lives in the plan, not here.
 
 - [ ] **Inbox (2026-11-22):** in the Atlas helper, the Add App HUD picker didn't list Safari (Activity Monitor was listed). Check whether the picker skips Safari's location (`/Applications/Safari.app` is a cryptex-backed app) on a real desktop.
 

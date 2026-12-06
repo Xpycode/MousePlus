@@ -4,6 +4,33 @@ This file tracks the WHY behind technical and design decisions.
 
 ---
 
+## 2026-12-06 - Three-finger tap trigger: public listen-only route, opt-in, tap-toggle
+
+**Context:** MousePlus had no pointer-device trigger for trackpad-only use. The December 6 spike
+showed the public gesture-event route detects three-finger taps as well as the private
+`MultitouchSupport` framework (35 of 35 taps, no false positives, 84 of 84 sequences agreeing).
+
+**Decision (user, 2026-12-06):** build it on the public route. Tap-toggle only, no hold variant.
+A second three-finger tap closes the ring without an action. If macOS has three-finger tap set to
+Look up, Settings warns and the trigger keeps working; MousePlus never changes system settings.
+The option lives in Settings, Triggers as a "Trackpad Trigger" section with one checkbox, "Open
+with a three-finger tap", between the mouse trigger and the Global HUD shortcut, and is shown on
+every Mac with a note that it needs a trackpad. Done means one week of normal use on the M1 Max
+with at most about one accidental opening a day.
+
+**Planning choices (Claude, open to review):** a plain flag in `TriggersConfig` so older builds
+still load the file; the listener is a listen-only tap created through the input tap registry and
+follows the permission-loss rules; its faults use the existing safety coordinator with their own
+label; the "needs a trackpad" note is a fixed caption, with no trackpad detection.
+
+**Consequences:** the private framework stays out, so the App Store route is not closed by this
+feature. System-wide delivery of gesture events to an event tap is observed behaviour, not
+documented, and is so far proven only on macOS 27.2. Which permission the listener needs, and
+whether a listen-only tap can hang input after trust loss, are still unknown.
+[Plan](plans/three-finger-tap-trigger-implementation.md).
+
+---
+
 ## 2026-12-06 - Reconcile the diverged Macs: permission-safe tap wins, Global-only synchronous edits
 
 **Context:** `fix/hud-live-remediation` (permission-loss R0–R6, M1 Max) and `main` (App HUD

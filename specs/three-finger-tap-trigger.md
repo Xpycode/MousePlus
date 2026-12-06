@@ -1,8 +1,8 @@
 # Three-Finger Tap Trigger Specification
 
-**Status:** Draft (defaults proposed by Claude; six points await the user, see Open Questions)
+**Status:** Approved for planning (the user confirmed all six proposed defaults on 2026-12-06; planning questions remain, see Open Questions)
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-06 (user answers recorded)
 
 **Evidence:** [spike result, 2026-12-06](../docs/sessions/2026-12-06.md#progress); tool and raw
 logs in `scripts/spikes/three-finger-tap/`.
@@ -150,7 +150,7 @@ needs the user's hands; the Atlas helper cannot produce trackpad gestures. Crite
 - [ ] Given macOS disables the listener (timeout or user input), when that is reported, then
       MousePlus handles it by the same owner-decides rule as the other taps and logs it.
 - [ ] Given a Mac with no trackpad, when the user opens Settings → Triggers, then the option is
-      still offered, with a note that it needs a trackpad (proposed; see Open Questions).
+      still offered, with a note that it needs a trackpad.
 
 ---
 
@@ -182,7 +182,8 @@ needs the user's hands; the Atlas helper cannot produce trackpad gestures. Crite
 - **Configuration:** one new optional field in `TriggersConfig`, decoded with a default of off,
   so existing files and older builds are unaffected. Shape (a new `TriggerBinding` case or a
   plain flag) is a planning decision.
-- **Settings UI (proposal only; needs confirmation under the UI changes protocol):** a new
+- **Settings UI (wording and place confirmed by the user 2026-12-06; exact file and line still
+  to be shown under the UI changes protocol before implementation):** a new
   section "Trackpad Trigger" in `TriggersSettingsView`, between "Mouse Button Trigger" and
   "Global HUD Shortcut". One AppKit checkbox (the existing `AppKitCheckbox`),
   "Open with a three-finger tap", a one-line caption, and the conflict warning in the same
@@ -223,18 +224,17 @@ needs the user's hands; the Atlas helper cannot produce trackpad gestures. Crite
 
 ## Open Questions
 
-For the user (Claude's proposed default first):
+Answered by the user on 2026-12-06 (all six proposed defaults confirmed):
 
-- [ ] **Mode:** tap-toggle only, no hold variant in this version. Agreed?
-- [ ] **Second tap:** a second three-finger tap closes the open ring without running an action.
-      Agreed, or should it do nothing?
-- [ ] **Look up conflict:** warn in Settings and leave the trigger working, rather than refusing
-      to enable it. Agreed?
-- [ ] **Settings wording and place:** section "Trackpad Trigger", checkbox "Open with a
-      three-finger tap", between the mouse trigger and the Global HUD shortcut. Agreed?
-- [ ] **Mac without a trackpad:** show the option with a note, rather than hiding it. Agreed?
-- [ ] **Daily-use check:** is a week on the M1 Max, with at most about one accidental opening a
-      day, the right bar before calling it done?
+- [x] **Mode:** tap-toggle only; no hold variant in this version.
+- [x] **Second tap:** a second three-finger tap closes the open ring without running an action.
+- [x] **Look up conflict:** warn in Settings and leave the trigger working; never refuse to
+      enable it and never change system settings.
+- [x] **Settings wording and place:** section "Trackpad Trigger", checkbox "Open with a
+      three-finger tap", between the mouse trigger and the Global HUD shortcut.
+- [x] **Mac without a trackpad:** show the option with a note that it needs a trackpad.
+- [x] **Daily-use check:** one week of normal use on the M1 Max, with at most about one
+      accidental opening a day, before calling it done.
 
 To resolve during planning or by test:
 
@@ -262,6 +262,8 @@ To resolve during planning or by test:
 
 - 2026-12-06: public gesture-event route chosen over the private multitouch framework, on the
   spike evidence (user approved writing this spec on that basis).
+- 2026-12-06: the user confirmed the six product defaults (see Open Questions); the spec is
+  approved for planning.
 
 ### Deviations from Spec
 
