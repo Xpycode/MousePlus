@@ -27,6 +27,7 @@ let package = Package(
                 "Utilities/HUDInvocationOwnership.swift",
                 "Utilities/HUDTriggerRouting.swift",
                 "Utilities/RadialGeometry.swift",
+                "Utilities/TrackpadTriggerTally.swift",
                 "Utilities/TriggerOnboardingPolicy.swift",
                 "Services/InputTapRegistry.swift",
                 "Services/KeyboardTriggerMonitor.swift",
@@ -38,6 +39,7 @@ let package = Package(
                 "Services/ThreeFingerTapClassifier.swift",
                 "Services/TrackpadSystemSettings.swift",
                 "Services/TrackpadTapTriggerMonitor.swift",
+                "Services/TrackpadTriggerStatus.swift",
                 "Services/TriggerRecorderService.swift",
                 "Services/TriggerService.swift",
             ]
@@ -63,6 +65,7 @@ let package = Package(
                 "ThreeFingerTapClassifierTests.swift",
                 "TrackpadSystemSettingsTests.swift",
                 "TrackpadTapTriggerMonitorTests.swift",
+                "TrackpadTriggerTallyTests.swift",
                 "TriggerOnboardingPolicyTests.swift",
                 "TriggerRecorderServiceTests.swift",
                 "TriggerServiceTests.swift",

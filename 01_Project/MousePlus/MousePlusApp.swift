@@ -178,6 +178,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarController: MenuBarController?
     private var ringWindowController: RingWindowController?
     private var triggerService: TriggerService?
+    /// Tally bookkeeping for the visible invocation: opened by the trackpad tap, and whether
+    /// an action (or the center Settings control) closed it.
+    private var trackpadInvocationOpened = false
+    private var trackpadInvocationActed = false
     private var triggerEventTask: Task<Void, Never>?
     private var configService: ConfigurationService?
     private var permissionsService = PermissionsService()
@@ -420,11 +424,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         service.onInstallFailed = { [weak self] in
             self?.safetyCoordinator.reportInstallFailure(source: "trigger-service")
         }
+        service.onTrackpadDisabled = { [weak self] reason in
+            self?.safetyCoordinator.reportDisabled(source: "trackpad-listener", reason: reason)
+        }
+        service.onTrackpadInstallFailed = { [weak self] in
+            self?.safetyCoordinator.reportInstallFailure(source: "trackpad-listener")
+        }
+        service.onTrackpadListenerStateChange = { state in
+            TrackpadTriggerStatus.shared.update(state)
+        }
         triggerService = service
         ringWindowController = RingWindowController()
 
         // Only called after configuration loading succeeds and permission is granted.
         service.start(config: configuration.triggers)
+        TrackpadTriggerStatus.shared.update(service.trackpadListenerState)
 
         triggerEventTask = Task { [weak self] in
             for await event in service.events {
@@ -468,6 +482,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // through the trigger-up path below. This only fires on a *closing* commit,
         // never on expansion.
         ringViewModel.requestClose = { [weak self] in
+            self?.trackpadInvocationActed = true
             self?.closeRing()
         }
         ringViewModel.requestOpenMenuItemsSettings = { [weak self] in
@@ -523,6 +538,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                              source: TriggerSource) {
         // keyDown repeats while held — without this guard each tick creates a new NSPanel.
         guard let controller = ringWindowController, !controller.isVisible else { return }
+
+        if source.physicalSource == .trackpadThreeFingerTap {
+            trackpadInvocationOpened = true
+            trackpadInvocationActed = false
+            TrackpadTriggerTally.shared.recordOpened()
+        }
 
         let resolvedProfile = resolveInvocation(route: source.route)
         ringViewModel.load(resolved: resolvedProfile, presentation: configuration)
@@ -610,6 +631,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func replaceRingInvocation(source: TriggerSource) {
         guard ringWindowController?.isVisible == true else { return }
+        if source.physicalSource == .trackpadThreeFingerTap {
+            if !trackpadInvocationOpened {
+                trackpadInvocationOpened = true
+                trackpadInvocationActed = false
+                TrackpadTriggerTally.shared.recordOpened()
+            }
+        } else {
+            // The visible ring now belongs to another trigger; it no longer counts as a trackpad ring.
+            trackpadInvocationOpened = false
+            trackpadInvocationActed = false
+        }
         let resolvedProfile = resolveInvocation(route: source.route)
         ringViewModel.cancelOpeningPlayback()
         ringViewModel.load(resolved: resolvedProfile, presentation: configuration)
@@ -725,6 +757,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Single close path reused by trigger-release, in-view commits (via
     /// `requestClose`), Escape, and click-outside.
     private func closeRing() {
+        if trackpadInvocationOpened && !trackpadInvocationActed {
+            TrackpadTriggerTally.shared.recordClosedWithoutAction()
+        }
+        trackpadInvocationOpened = false
+        trackpadInvocationActed = false
         invocationOwnership.close()
         stopDismissMonitor()
         ringWindowController?.hide()
