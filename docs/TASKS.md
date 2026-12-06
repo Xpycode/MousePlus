@@ -10,8 +10,8 @@ its historical checkbox is retained, not counted as remediation progress.
 [Use Global ring](plans/use-global-ring.md) is complete (merged from `main` on 2026-12-06).
 
 [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md): planned 2026-12-06,
-0/13 tasks, external checks X1–X5 open. First ready: Wave 1 (1.1–1.5, no prerequisites).
-Execution is requested for the next session and has not started. The plan owns status and evidence.
+5/13 tasks (Wave 1 done 2026-12-06), external checks X1–X5 open (X1 ready for the user). Next ready:
+Wave 2 (2.1, 2.2). The plan owns status and evidence.
 
 ## Backlog
 <!-- Ideas and future work. Added by /interview, user input, or discovered during development. -->

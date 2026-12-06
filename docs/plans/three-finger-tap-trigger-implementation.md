@@ -5,10 +5,10 @@
 > Task state/evidence is authoritative here; TASKS links here and holds backlog/inbox.
 > Follow the master's `reference/task-state.md` for legacy reconciliation and archival.
 
-**Progress:** 0/13 tasks; external acceptance: X1–X5 open (none started).
+**Progress:** 5/13 tasks (Wave 1 complete); external acceptance: X1–X5 open (X1 now ready for the user).
 **Task states:** unchecked = pending / implemented-unverified / blocked (name gate);
 checked = complete with required evidence. Task identity includes this plan path plus ID.
-**Created:** 2026-12-06. **Status:** ready; the user asked for execution in the next session.
+**Created:** 2026-12-06. **Status:** in progress; Wave 1 done 2026-12-06, Wave 2 (2.1, 2.2) ready.
 
 ## Goal
 
@@ -128,7 +128,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
 
 ### Wave 1 (parallel, no dependencies, disjoint files)
 
-- [ ] **1.1**: Pure three-finger tap classifier -> `Services/ThreeFingerTapClassifier.swift`
+- [x] **1.1**: Pure three-finger tap classifier -> `Services/ThreeFingerTapClassifier.swift`
   - Depends on / external gates: none
   - Owns: `Services/ThreeFingerTapClassifier.swift`, `MousePlusTests/ThreeFingerTapClassifierTests.swift`
   - Interface: as above. No AppKit import. Thresholds as named constants: exactly three
@@ -140,7 +140,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
     as two.
   - Backpressure: `scripts/test-input-safety.sh --suite ThreeFingerTapClassifierTests`
 
-- [ ] **1.2**: Listen-only tap creation through the registry gate -> `Services/InputTapRegistry.swift`
+- [x] **1.2**: Listen-only tap creation through the registry gate -> `Services/InputTapRegistry.swift`
   - Depends on / external gates: none
   - Owns: `Services/InputTapRegistry.swift`, `MousePlusTests/InputTapRegistryTests.swift`
   - Interface: `create` gains `options: CGEventTapOptions = .defaultTap`; existing callers compile
@@ -149,7 +149,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
     one; existing registry tests still pass; no other behaviour changes.
   - Backpressure: `scripts/test-input-safety.sh --suite InputTapRegistryTests`
 
-- [ ] **1.3**: Configuration flag -> `Models/Configuration.swift`
+- [x] **1.3**: Configuration flag -> `Models/Configuration.swift`
   - Depends on / external gates: none
   - Owns: the `TriggersConfig` type in `Models/Configuration.swift`,
     `MousePlusTests/TriggersConfigTrackpadCodingTests.swift`
@@ -159,7 +159,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
     decodes a file written with the new key.
   - Backpressure: `scripts/test-input-safety.sh --suite TriggersConfigTrackpadCodingTests`
 
-- [ ] **1.4**: Read-only macOS trackpad settings lookup -> `Services/TrackpadSystemSettings.swift`
+- [x] **1.4**: Read-only macOS trackpad settings lookup -> `Services/TrackpadSystemSettings.swift`
   - Depends on / external gates: none
   - Owns: `Services/TrackpadSystemSettings.swift`, `MousePlusTests/TrackpadSystemSettingsTests.swift`
   - Interface: as above. Reads only; never writes a system preference.
@@ -167,7 +167,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
     missing keys read as off; nothing is cached across calls.
   - Backpressure: `scripts/test-input-safety.sh --suite TrackpadSystemSettingsTests`
 
-- [ ] **1.5**: Permission probe helper (for X1) -> `scripts/spikes/three-finger-tap/permission-probe/`
+- [x] **1.5**: Permission probe helper (for X1) -> `scripts/spikes/three-finger-tap/permission-probe/`
   - Depends on / external gates: none
   - Owns: that folder only. Does not touch the app target.
   - Success: a script builds the spike's public route (no private framework compiled in) as a
@@ -318,7 +318,15 @@ trigger off, before adding it to that test.
 
 ## Operational Learnings
 
-- None yet.
+- Wave 1 (2026-12-06): parallel agents shared one checkout safely by validating with
+  per-agent `swift test --scratch-path` directories; the coordinator pre-registered placeholder
+  files in `Package.swift` first. One agent saw a transient compile failure while another
+  agent's file was mid-edit; a retry cleared it. Reuse this pattern for Wave 2.
+- 1.1 deviation (accepted): the classifier falls back to normalized travel (0.04) when any
+  compared finger pair lacks millimetres; the spike used millimetres if any pair had them.
+  `closeIfIdle(now:)` only closes when polled, so 2.1 must poll it with a real clock.
+- 1.5: the spike's `--self-test` only tests its classifier, so the probe checks its own result
+  format (`--self-test`, `--validate`). Its listening path is compiled but has never run.
 
 ## Blocked Tasks
 
@@ -330,6 +338,7 @@ trigger off, before adding it to that test.
 
 | Wave / task IDs | Assignments or serial reason | Validation / evidence | Commits or exception | Remaining gates / next action or stop reason |
 |---|---|---|---|---|
+| Wave 1: 1.1, 1.2, 1.3, 1.4, 1.5 (2026-12-06) | Five parallel fresh-context agents, disjoint files; coordinator owned `Package.swift`, the harness suite list and Git | Each agent ran its suite in an isolated scratch build (1.1: 15/15; 1.2: 24/24 incl. monitor suites; 1.3: 17/17; 1.4: 8/8). Coordinator: `scripts/test-input-safety.sh --all` → 175/175 (145 before + 30 new), rc 0. 1.5: `build.sh` signed with Apple Development; `--self-test` and `--validate` passed; never launched in listening mode. No Xcode app build in this wave (not required; 3.2 and 5.1 build) | `4ab021e` (1.1–1.4), `6a3cb02` (1.5) | Next: Wave 2 (2.1, 2.2). X1 can run now (user, about five minutes, `permission-probe/CHECKLIST.md`) |
 
 ---
 *Keep active while required work or acceptance is incomplete. On completion, archive with execution

@@ -12,12 +12,14 @@
 ## Now
 
 - **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
-- **Focus:** Three-finger trackpad tap trigger. The spike passed on December 6 (public gesture-event route: 35 of 35 taps, no false positives). You confirmed all six proposed defaults in the [spec](../specs/three-finger-tap-trigger.md), and an [implementation plan](plans/three-finger-tap-trigger-implementation.md) is ready (13 tasks, 5 waves). Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
+- **Focus:** Three-finger trackpad tap trigger. Wave 1 of the [plan](plans/three-finger-tap-trigger-implementation.md) is done on `feature/three-finger-tap-trigger`: the tap classifier, a listen-only option on the gated tap factory, the off-by-default setting, the macOS trackpad-settings lookup and a permission probe for check X1. Nothing is wired into the app yet. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
 - **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** `/execute` the [three-finger tap plan](plans/three-finger-tap-trigger-implementation.md), starting with Wave 1 on a new `feature/three-finger-tap-trigger` branch. You asked for this in the next session; nothing has been executed yet. Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
-- **Execution:** [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md) — 0/13 tasks; Wave 1 (1.1–1.5) is ready with no prerequisites; execution requested for the next session, not started; external checks X1–X5 open. Also open: [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (145/145 headless tests, app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume](sessions/2026-12-06.md#resume).
+- **Next:** `/execute` Wave 2 of the three-finger tap plan (2.1 trackpad listener, 2.2 onboarding policy). Optional any time: check X1 with the probe (about five minutes; `scripts/spikes/three-finger-tap/permission-probe/CHECKLIST.md`). Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
+- **Execution:** [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md) — 5/13 tasks; Wave 1 complete (175/175 headless tests); Wave 2 (2.1, 2.2) ready; external checks X1–X5 open, X1 ready for you. Also open: [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume after Wave 1](sessions/2026-12-06.md#resume-after-wave-1).
 
 ## Recent
+
+- **2026-12-06 Three-finger tap Wave 1:** The tap classifier, a listen-only option on the safe tap factory, the off-by-default setting, the macOS trackpad-settings lookup and a permission probe app are built and tested (175 headless tests pass). Nothing is wired into the app yet; the probe has not been run.
 
 - **2026-12-06 Three-finger tap planned:** You confirmed the six product choices (tap-toggle only, second tap closes, warn on Look up, Settings wording and place, show on Macs without a trackpad, one-week trial). The plan has 13 tasks in 5 waves and five checks that need you or the other Mac. Nothing is built yet.
 
@@ -26,8 +28,6 @@
 - **2026-11-15 E1 Part B prepared:** You authorized one real permission revocation. The staged build, a kill timer that fires with no input, and a short checklist for your own account are ready; the Wave 5 build is running. Not yet run.
 
 - **2026-11-13 E1 Part A:** Passed with permission ON and no toggles. The Wave 5 build was verified running; mouse and keyboard invocation, a cancelled recording, Settings and Quit were all normal, and typing and clicking stayed normal. Real revocation (Part B) is still untested. New backlog item: in the Settings sidebar, G never reaches General.
-
-- **2026-11-13 Wave 5 (R6):** All review findings resolved: taps are destroyed with no system call that could hang, relaunch steps have time limits, the post-loss guards are tested, and probes pause while another user is switched in. A second independent review found no blocker. 143 headless tests pass; Debug build succeeds, not launched.
 
 ## Progress
 
