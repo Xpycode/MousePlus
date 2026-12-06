@@ -12,12 +12,14 @@
 ## Now
 
 - **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
-- **Focus:** Three-finger trackpad tap trigger. Wave 1 of the [plan](plans/three-finger-tap-trigger-implementation.md) is done on `feature/three-finger-tap-trigger`: the tap classifier, a listen-only option on the gated tap factory, the off-by-default setting, the macOS trackpad-settings lookup and a permission probe for check X1. Nothing is wired into the app yet. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
+- **Focus:** Three-finger trackpad tap trigger. Waves 1–2 of the [plan](plans/three-finger-tap-trigger-implementation.md) are done on `feature/three-finger-tap-trigger`: the tap classifier, the off-by-default setting, the trackpad-settings lookup, a permission probe for X1, the listen-only trackpad listener, and onboarding that counts the trackpad as a trigger. Nothing is wired into the app yet. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
 - **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** `/execute` Wave 2 of the three-finger tap plan (2.1 trackpad listener, 2.2 onboarding policy). Optional any time: check X1 with the probe (about five minutes; `scripts/spikes/three-finger-tap/permission-probe/CHECKLIST.md`). Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
-- **Execution:** [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md) — 5/13 tasks; Wave 1 complete (175/175 headless tests); Wave 2 (2.1, 2.2) ready; external checks X1–X5 open, X1 ready for you. Also open: [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume after Wave 1](sessions/2026-12-06.md#resume-after-wave-1).
+- **Next:** `/execute` Wave 3 of the three-finger tap plan (3.1 trigger service, then 3.2 app wiring; serial). Optional any time: check X1 with the probe (about five minutes; `scripts/spikes/three-finger-tap/permission-probe/CHECKLIST.md`). Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
+- **Execution:** [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md) — 7/13 tasks; Waves 1–2 complete (205/205 headless tests); Wave 3 (3.1) ready; external checks X1–X5 open, X1 ready for you. Also open: [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume after Wave 2](sessions/2026-12-06.md#resume-after-wave-2).
 
 ## Recent
+
+- **2026-12-06 Three-finger tap Wave 2:** The trackpad listener (listen-only, through the safe tap gate, no fallback) and the onboarding change (a trackpad-only setup counts as configured) are built and tested; 205 headless tests pass. Review caught one bug before commit: touchless gesture events could have turned a swipe into a tap. Still not wired into the app.
 
 - **2026-12-06 Three-finger tap Wave 1:** The tap classifier, a listen-only option on the safe tap factory, the off-by-default setting, the macOS trackpad-settings lookup and a permission probe app are built and tested (175 headless tests pass). Nothing is wired into the app yet; the probe has not been run.
 
@@ -26,8 +28,6 @@
 - **2026-12-06 Merge with main:** The two Macs had diverged (branch Nov 13–15, `main` Nov 18–27). Merged `main` into the branch: kept the permission-safe mouse tap (no silent re-enable, no passive fallback) over main's re-implementation, adopted main's stateless editor preview and coordinate helper, and kept the sidebar profile tree instead of main's profile popup. Ring edits notify synchronously only in Global; App HUDs keep main's path. App and test bundle build; 145/145 headless tests pass; app-hosted suites not run (they launch the app).
 
 - **2026-11-15 E1 Part B prepared:** You authorized one real permission revocation. The staged build, a kill timer that fires with no input, and a short checklist for your own account are ready; the Wave 5 build is running. Not yet run.
-
-- **2026-11-13 E1 Part A:** Passed with permission ON and no toggles. The Wave 5 build was verified running; mouse and keyboard invocation, a cancelled recording, Settings and Quit were all normal, and typing and clicking stayed normal. Real revocation (Part B) is still untested. New backlog item: in the Settings sidebar, G never reaches General.
 
 ## Progress
 

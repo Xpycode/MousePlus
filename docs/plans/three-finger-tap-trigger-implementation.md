@@ -5,10 +5,10 @@
 > Task state/evidence is authoritative here; TASKS links here and holds backlog/inbox.
 > Follow the master's `reference/task-state.md` for legacy reconciliation and archival.
 
-**Progress:** 5/13 tasks (Wave 1 complete); external acceptance: X1–X5 open (X1 now ready for the user).
+**Progress:** 7/13 tasks (Waves 1–2 complete); external acceptance: X1–X5 open (X1 now ready for the user).
 **Task states:** unchecked = pending / implemented-unverified / blocked (name gate);
 checked = complete with required evidence. Task identity includes this plan path plus ID.
-**Created:** 2026-12-06. **Status:** in progress; Wave 1 done 2026-12-06, Wave 2 (2.1, 2.2) ready.
+**Created:** 2026-12-06. **Status:** in progress; Waves 1–2 done 2026-12-06, Wave 3 (3.1) ready.
 
 ## Goal
 
@@ -180,7 +180,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
 
 ### Wave 2 (parallel, disjoint; consumes Wave 1)
 
-- [ ] **2.1**: Trackpad tap monitor and system listener -> `Services/TrackpadTapTriggerMonitor.swift`
+- [x] **2.1**: Trackpad tap monitor and system listener -> `Services/TrackpadTapTriggerMonitor.swift`
   - Depends on: 1.1, 1.2. External gates: none
   - Owns: `Services/TrackpadTapTriggerMonitor.swift`, `MousePlusTests/TrackpadTapTriggerMonitorTests.swift`
   - Interface: as above. A tap protocol with a fake for tests, as `MouseButtonTriggerTapping`.
@@ -191,7 +191,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
     positions are never logged; non-gesture events take a path with no `NSEvent` conversion.
   - Backpressure: `scripts/test-input-safety.sh --suite TrackpadTapTriggerMonitorTests`
 
-- [ ] **2.2**: Trackpad trigger counts as a configured ring trigger -> `Utilities/TriggerOnboardingPolicy.swift`
+- [x] **2.2**: Trackpad trigger counts as a configured ring trigger -> `Utilities/TriggerOnboardingPolicy.swift`
   - Depends on: 1.3. External gates: none
   - Owns: `Utilities/TriggerOnboardingPolicy.swift`, `MousePlusTests/TriggerOnboardingPolicyTests.swift`
   - Interface: `hasRingBinding` is true when only the trackpad flag is on;
@@ -202,6 +202,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
   - Backpressure: admit the policy and its tests to the headless package if their source
     closure allows; otherwise the task stays implemented-unverified until app-hosted suites are
     authorized. Record which.
+  - Recorded: admitted headless (closure is `Configuration.swift` + `HUDTriggerRouting.swift`); 15/15.
 
 ### Wave 3 (serial integration: shared service, then the shared `@main` file)
 
@@ -325,6 +326,17 @@ trigger off, before adding it to that test.
 - 1.1 deviation (accepted): the classifier falls back to normalized travel (0.04) when any
   compared finger pair lacks millimetres; the spike used millimetres if any pair had them.
   `closeIfIdle(now:)` only closes when polled, so 2.1 must poll it with a real clock.
+- 2.1 (accepted interface for 3.1): `TrackpadTapTriggerMonitor(tap:touchReader:clock:scheduleIdlePoll:isRecording:pointerLocation:)`,
+  all defaulted; `start(onTap: (CGPoint) -> Void)`, `stop()`, `resume()`, `onDisabled`,
+  `onInstallFailed`. The point is `NSEvent.mouseLocation` (Cocoa coordinates), because an
+  idle-closed tap has no completing event. The idle poll is a 0.1 s main-run-loop timer that
+  runs only while a sequence is open. The real `NSTouch` conversion (`NSTouchContactReader`)
+  is copied from the spike and untested until X2.
+- 2.1 review fix (coordinator): gesture events with no touches are now skipped, as in the
+  spike; feeding them read as "all fingers lifted" and could turn a swipe into a tap
+  (`testGestureEventWithoutTouchesDoesNotCloseSequence`, red then green).
+- 2.2: the trackpad `RingBinding` carries `binding: .none`; consumers must branch on `slot`.
+  `TriggersSettingsView.swift:422` does not yet, so 4.1 must add trackpad-only guidance there.
 - 1.5: the spike's `--self-test` only tests its classifier, so the probe checks its own result
   format (`--self-test`, `--validate`). Its listening path is compiled but has never run.
 
@@ -339,6 +351,7 @@ trigger off, before adding it to that test.
 | Wave / task IDs | Assignments or serial reason | Validation / evidence | Commits or exception | Remaining gates / next action or stop reason |
 |---|---|---|---|---|
 | Wave 1: 1.1, 1.2, 1.3, 1.4, 1.5 (2026-12-06) | Five parallel fresh-context agents, disjoint files; coordinator owned `Package.swift`, the harness suite list and Git | Each agent ran its suite in an isolated scratch build (1.1: 15/15; 1.2: 24/24 incl. monitor suites; 1.3: 17/17; 1.4: 8/8). Coordinator: `scripts/test-input-safety.sh --all` → 175/175 (145 before + 30 new), rc 0. 1.5: `build.sh` signed with Apple Development; `--self-test` and `--validate` passed; never launched in listening mode. No Xcode app build in this wave (not required; 3.2 and 5.1 build) | `4ab021e` (1.1–1.4), `6a3cb02` (1.5) | Next: Wave 2 (2.1, 2.2). X1 can run now (user, about five minutes, `permission-probe/CHECKLIST.md`) |
+| Wave 2: 2.1, 2.2 (2026-12-06) | Two parallel fresh-context agents, disjoint files; coordinator pre-registered both in `Package.swift` and the harness list, reviewed both diffs and fixed one 2.1 finding (touchless gesture events) with a red-then-green test | Agents in isolated scratch builds (2.1: 14/14 + 19 neighbouring; 2.2: 15/15). Coordinator: `scripts/test-input-safety.sh --all` → 205/205 (175 + 15 monitor + 15 policy, now headless), rc 0. No Xcode app build (3.2 and 5.1 build) | `ac7c8a0` (2.1, 2.2) | Next: Wave 3, 3.1 then 3.2 (serial). X1 still open for the user |
 
 ---
 *Keep active while required work or acceptance is incomplete. On completion, archive with execution
