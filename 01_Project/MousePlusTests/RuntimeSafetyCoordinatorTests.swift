@@ -458,6 +458,73 @@ final class RuntimeSafetyCoordinatorTests: XCTestCase {
         XCTAssertEqual(h.resumeCount, 5)
     }
 
+    /// D1: one stall that disables every live tap counts once toward the burst limit,
+    /// and each coalesced disable still gets its own probe and resume.
+    @MainActor
+    func testOneStallDisablingEveryTapCountsOnce() async {
+        let h = harness!
+        let sources = ["contextual-keyboard", "global-keyboard", "mouse-button", "settings-hotkey", "trackpad"]
+        var tasks: [Task<Void, Never>] = []
+        for source in sources {
+            if let task = h.coordinator.reportDisabled(source: source, reason: .timeout) { tasks.append(task) }
+            h.clock.now.addTimeInterval(0.01)
+        }
+        for task in tasks { await task.value }
+        XCTAssertEqual(h.coordinator.state, .running, "five disables in one stall are one burst entry")
+        XCTAssertEqual(h.sensor.probeReasons.count, sources.count, "coalescing must not skip the probe")
+        XCTAssertEqual(h.resumeCount, sources.count)
+        XCTAssertFalse(h.events.contains("teardownTaps"))
+    }
+
+    /// D1: coalescing is per stall, so four separate stalls inside the window are still a burst.
+    @MainActor
+    func testFourSeparateStallsInTenSecondsAreStillLoss() async {
+        let h = harness!
+        for _ in 0..<3 {
+            for source in ["keyboard", "mouse", "trackpad"] {
+                await h.coordinator.reportDisabled(source: source, reason: .timeout)?.value
+                h.clock.now.addTimeInterval(0.01)
+            }
+            h.clock.now.addTimeInterval(2)
+        }
+        XCTAssertEqual(h.coordinator.state, .running)
+
+        XCTAssertNil(h.coordinator.reportDisabled(source: "keyboard", reason: .timeout))
+        XCTAssertEqual(h.coordinator.state, .relaunching)
+        await h.finish()
+    }
+
+    /// D1: the gap is measured from the last counted entry, so a steady disable stream
+    /// faster than the coalescing window still accumulates entries and is caught.
+    @MainActor
+    func testSteadyDisableStreamIsNotCoalescedForever() async {
+        let h = harness!
+        var reports = 0
+        while h.coordinator.state == .running, reports < 50 {
+            await h.coordinator.reportDisabled(source: "trigger", reason: .timeout)?.value
+            reports += 1
+            h.clock.now.addTimeInterval(0.04)
+        }
+        XCTAssertEqual(h.coordinator.state, .relaunching, "a stream every 40 ms must trip the limit")
+        XCTAssertGreaterThan(reports, RuntimeSafetyCoordinator.burstLimit + 1, "some reports were coalesced")
+        XCTAssertLessThan(reports, 15, "the stream is caught within about half a second")
+        await h.finish()
+    }
+
+    /// A clock that stepped back must not coalesce: a negative gap counts as a new entry.
+    @MainActor
+    func testClockSteppingBackDoesNotCoalesce() async {
+        let h = harness!
+        for _ in 0..<3 {
+            await h.coordinator.reportDisabled(source: "trigger", reason: .timeout)?.value
+            h.clock.now.addTimeInterval(-0.05)
+        }
+        XCTAssertEqual(h.coordinator.state, .running)
+        XCTAssertNil(h.coordinator.reportDisabled(source: "trigger", reason: .timeout))
+        XCTAssertEqual(h.coordinator.state, .relaunching)
+        await h.finish()
+    }
+
     @MainActor
     func testProbeTrueResumes() async {
         let h = harness!

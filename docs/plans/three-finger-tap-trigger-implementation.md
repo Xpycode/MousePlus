@@ -5,10 +5,10 @@
 > Task state/evidence is authoritative here; TASKS links here and holds backlog/inbox.
 > Follow the master's `reference/task-state.md` for legacy reconciliation and archival.
 
-**Progress:** 13/13 tasks (Waves 1–5 complete); external acceptance: X1–X5 open (X1 and X2 ready for the user); decision D1 open.
+**Progress:** 13/13 tasks (Waves 1–5 complete); external acceptance: X1–X5 open (X1 and X2 ready for the user); D1 decided (option a).
 **Task states:** unchecked = pending / implemented-unverified / blocked (name gate);
 checked = complete with required evidence. Task identity includes this plan path plus ID.
-**Created:** 2026-12-06. **Status:** in progress; all implementation and verification waves done 2026-12-06; external checks and D1 remain.
+**Created:** 2026-12-06. **Status:** in progress; all implementation and verification waves done 2026-12-06; external checks remain (D1 decided).
 
 ## Goal
 
@@ -397,9 +397,11 @@ trigger off, before adding it to that test.
 
 ## Open decisions
 
-- **D1 (before X2, user):** shared disable-burst counting (review F1). Options and recommendation
-  are in the [safety review](three-finger-tap-safety-review.md#coordinator-disposition-2026-12-06).
-  X2 can run without it; if `disable-burst` appears in X2/X3 logs, D1 becomes blocking.
+- **D1 — decided 2026-12-06 (user): option (a), one stall counts once.** Disables within 100 ms of
+  the last counted burst entry share that entry (`RuntimeSafetyCoordinator.stallCoalesceWindow`);
+  each still gets its trust read, probe and resume. Gap measured from the last *counted* entry, so a
+  steady stream is still caught. Options were in the
+  [safety review](three-finger-tap-safety-review.md#coordinator-disposition-2026-12-06).
 
 ---
 
@@ -412,6 +414,7 @@ trigger off, before adding it to that test.
 | Wave 3: 3.1, 3.2 (2026-12-06) | Serial (3.2 consumes 3.1's interface and edits the shared `@main` file): one fresh-context agent each. Coordinator first moved `HUDInvocationOwnership` out of `MousePlusApp.swift` (schedule repair), pre-registered 3.2's files in `Package.swift` and the harness list, and reviewed both diffs (no findings) | Coordinator: after 3.1 `--all` → 218/218; after 3.2 `--all` → 223/223, rc 0; `xcodebuild … -configuration Debug build` rc 0, BUILD SUCCEEDED, no warnings in touched files. Build not launched: intermediate (no Settings control yet), and the staged E1 Part B instance is running | `5333890` (3.1 + ownership move), `4d0b9b6` (3.2) | Next: Wave 4, 4.1 Settings section. X1 still open for the user |
 | Wave 4: 4.1 (2026-12-06) | Single task: one fresh-context agent (Sonnet). Coordinator first moved `TriggerOnboardingGuidance` out of the view (schedule repair), added `KeyCodeNames` to the package, pre-registered the new presentation file and suite, and reviewed the diff (no findings) | Agent: 3 suites 31/31; Debug `xcodebuild` BUILD SUCCEEDED, no warnings in touched files, not launched (intermediate). Coordinator: `scripts/test-input-safety.sh --all` → 239/239 (223 + 6 moved + 10 new) | `4734265` (4.1 + move) | Next: Wave 5, 5.1 and 5.2 (parallel), then 5.3. X1 still open for the user |
 | Wave 5: 5.1, 5.2, 5.3 (2026-12-06) | 5.1 coordinator (shared harness and DerivedData, one writer); 5.2 one fresh-context read-only `quality-reviewer` in parallel with 5.1; 5.3 coordinator in AppAtlas after 5.1 | 5.1: `--all` 239/239 rc 0; Debug build rc 0, not launched. 5.2: Blockers 0; F1 confirmed by coordinator (partly pre-existing), deferred to D1; NITs deferred. 5.3: section, caption, off/on states and onboarding wording verified by screenshot; helper cleaned up | `fe4ee43` (5.1–5.3) | Next: D1 decision, then X2 live acceptance (fresh signed build handoff). X1 still open for the user |
+| D1 (2026-12-06) | Coordinator, serial: small safety-critical change in one file plus its tests | `--all` 243/243 rc 0 (239 + 4 new: one stall counts once with every probe kept; four separate stalls still loss; steady 40 ms stream still caught; clock stepped back does not coalesce). Debug build rc 0, Developer ID (FDMSRXXN73), in `build/d1-2026-12-06` | see git log | Next: X2 live trackpad test with this build. X1 still open |
 
 ---
 *Keep active while required work or acceptance is incomplete. On completion, archive with execution

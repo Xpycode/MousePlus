@@ -4,6 +4,23 @@ This file tracks the WHY behind technical and design decisions.
 
 ---
 
+## 2026-12-06 - Disable-burst counting: one stall counts once (D1)
+
+**Context:** the permission-loss safety coordinator treats more than 3 tap-disabled reports in 10 s
+as a loss. One main-thread stall can make macOS disable every live tap at once, and the trackpad
+listener adds one more tap, so a single stall could reach the limit on its own (review F1).
+
+**Decision (user, 2026-12-06):** option (a). Disables within 100 ms of the last counted burst entry
+count as the same entry. Every disable still gets its trust read and probe. The gap is measured from
+the last counted entry, not the last disable, so repeated disable/resume cycles still trip the limit.
+`burstLimit` and `burstWindow` are unchanged.
+
+**Consequences:** a single stall no longer causes a safety relaunch; a disable stream faster than
+100 ms is caught within about 0.4 s. Rejected: (b) one per source per window, which hides a
+single source cycling; (c) no change.
+
+---
+
 ## 2026-12-06 - Three-finger tap trigger: public listen-only route, opt-in, tap-toggle
 
 **Context:** MousePlus had no pointer-device trigger for trackpad-only use. The December 6 spike

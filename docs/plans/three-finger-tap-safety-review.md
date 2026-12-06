@@ -61,5 +61,7 @@ Paths below are relative to `01_Project/MousePlus/`.
   about 100 ms as one burst entry (recommended: one stall counts once, repeated disable/resume
   cycles are still caught); (b) count at most one disable per source per window; (c) keep as is and
   watch X2/X3 logs for `disable-burst`.
+  **Decided 2026-12-06 (user): (a).** Implemented as `stallCoalesceWindow` = 0.1 s, measured from the
+  last counted entry; 4 new tests; 243/243 headless.
 - **F2, F3, F4 (NITs): deferred.** F2 is bounded to one 0.1 s poll; F3 is cosmetic; F4 is
   unreachable while `create` checks the seal first. None affects input safety.

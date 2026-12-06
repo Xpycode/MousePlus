@@ -56,6 +56,12 @@ final class RuntimeSafetyCoordinator {
     static let relaunchWindow: TimeInterval = 60
     static let burstWindow: TimeInterval = 10
     static let burstLimit = 3
+    /// One main-thread stall makes macOS disable every live tap at once (keyboard,
+    /// mouse, settings hotkey, trackpad). Disables within this gap of the last counted
+    /// entry are the same stall and count once toward `burstLimit` (decision D1,
+    /// 2026-12-06). The gap is measured from the last *counted* entry, not the last
+    /// disable, so a steady stream of disables still accumulates entries and is caught.
+    static let stallCoalesceWindow: TimeInterval = 0.1
     /// A settings flush is a local write that normally takes milliseconds; 5 s covers a
     /// loaded disk while keeping a stuck completion from holding the process in
     /// `.relaunching` for long.
@@ -246,7 +252,13 @@ final class RuntimeSafetyCoordinator {
         }
         Self.log.error("tap disabled source=\(source, privacy: .public) reason=\(String(describing: reason), privacy: .public)")
         let now = clock()
-        disableTimes.append(now)
+        if let last = disableTimes.last,
+           case let gap = now.timeIntervalSince(last),
+           gap >= 0, gap < Self.stallCoalesceWindow {
+            Self.log.info("tap disabled coalesced into current stall source=\(source, privacy: .public)")
+        } else {
+            disableTimes.append(now)
+        }
         disableTimes.removeAll { now.timeIntervalSince($0) > Self.burstWindow }
         if disableTimes.count > Self.burstLimit {
             handleLoss(cause: "disable-burst source=\(source)")
