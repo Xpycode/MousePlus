@@ -10,6 +10,7 @@
 
 | Date | Focus | Outcome | Log |
 |------|-------|---------|-----|
+| 2026-11-15 | Permission-loss E1 Part A and Part B preparation | Part A passed (permission ON, no toggles). Part B authorized for one revocation; staged build, local kill timer and checklist ready; switched to the daily-account short version; Wave 5 PID 47881 running. Not yet run. Next: Part B. | [Log](2026-11-15.md) |
 | 2026-11-13 | Permission-loss investigation, remediation plan, and Waves 1–5 | Incident E1 failed; hang documented; user chose self-relaunch on loss. Waves 1–5: harness, trust monitor, tap registry, bounded relaunch, review fixes (no-IPC teardown, deadlines, arming gate, session-paused probes). 143 tests pass, build succeeded, not launched. Next: E1 Part A (user-operated). | [Log](2026-11-13.md) |
 | 2026-11-10 | Settings acceptance and mouse-trigger suppression | Picker and changed-shortcut persistence passed. Direct mouse leaked clicks to Warp; consuming-tap fix tested, signed and launched, live retest pending. Native Space/Return behavior clarified; E1 open. | [Log](2026-11-10.md) |
 | 2026-11-08 | Settings acceptance and HUD preview/tree correction | Correct MousePlus screenshot confirms header/sidebar appearance; title-area dragging, both trigger modes over Finder, keyboard recording and an additional cross-app check passed. Global preview parity and sidebar HUD tree accepted; app-profile switching/deletion through the new tree remains untested. Onboarding acceptance remains open. | [Log](2026-11-08.md) |
@@ -29,7 +30,6 @@
 | 2026-09-04 | Close the remaining App Switcher v1 live checks | A fresh signed build passed; the user confirmed recent-usage ordering and clean rapid Apps↔Snap re-pointing with no stale icons. App Switcher v1 is complete; HUD-animation feasibility was captured for later. | [→](2026-09-04.md) |
 | 2026-09-04 | Live-verify App Switcher activation and prototype a richer circular layout | Routed tap-toggle commits through native AppKit mouse-up, then added and live-verified a pointer-aligned full-circle running-app ring with optional labels. Build and 249 tests pass. Next: MRU/re-point checks, then scope the next switcher increment. | [→](2026-09-04.md) |
 | 2026-09-04 | Clarify dynamic Apps and clean up Selected Item controls | Confirmed live running-app names/icons; made Apps read-only in the inspector, hid preserved inactive children, centralized outer-item creation, and moved Delete to the footer. Signed builds pass. Next: verify activation, MRU, rapid re-pointing; review label crowding. | [→](2026-09-04.md) |
-| 2026-09-04 | Decide Action selector UX and fix App Switcher Settings preview | Logged the Action choice-grid decision; migrated legacy Apps configs losslessly; fixed dynamic-parent commit and preview Reveal overwriting the clicked branch. Full suite and signed build pass; user confirmed the Apps/Snap sequence. Next: live-HUD Apps verification. | [→](2026-09-04.md) |
 
 ---
 
