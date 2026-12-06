@@ -1,12 +1,18 @@
 # Permission-loss E1 Part B — handoff checklist (single Mac)
 
-> **Revised 2026-11-14, user's choice: short version in the daily account.** No test account,
-> no SSH, extra logging optional. Steps: save work → Wave 5 build running from
-> `/Users/Shared/MousePlus-E1B/MousePlus.app` (launched and verified by Claude, PID 47881) →
-> System Settings Accessibility (unlocked), Terminal and TextEdit open →
+> **Revised 2026-12-06: run on the merged build.** `main` (Nov 18–27) was merged into this
+> branch (commit `e36174f`), so Part B now targets
+> `/Users/Shared/MousePlus-E1B/merged-20261206/MousePlus.app` (executable SHA-256
+> `cfa30369…65e7b`, Developer ID FDMSRXXN73), launched and verified by Claude as PID 79713.
+> The Wave 5 copy one folder up is kept, not running. Steps unchanged, daily account:
+> confirm MousePlus is ON in Accessibility and a trigger opens the HUD → save work → System
+> Settings Accessibility (unlocked), Terminal and TextEdit open →
 > `/Users/Shared/MousePlus-E1B/guard.sh sim 60` → toggle MousePlus OFF within about 10 s →
 > type and click until `done` (if frozen, wait) → toggle MousePlus back ON → report.
-> The sections below describe the original test-account variant and are kept for reference.
+>
+> *Earlier box (2026-11-14):* short version in the daily account. No test account,
+> no SSH, extra logging optional. The sections below describe the original test-account
+> variant and are kept for reference.
 
 **Authorized:** 2026-11-13 by the user, for exactly **one** real revocation (Accessibility toggle
 OFF) on a test account. Everything else under the no-toggle limit stays in force: no TCC reset,
