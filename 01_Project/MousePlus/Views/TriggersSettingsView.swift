@@ -11,6 +11,9 @@ struct TriggersSettingsView: View {
     @State private var interceptionWarning = false
     @State private var bindingCollision: HUDTriggerBindingCollision?
 
+    @State private var trackpadConflicts = TrackpadSystemSettings.conflicts()
+    @State private var trackpadStatus = TrackpadTriggerStatus.shared
+
     @State private var permissions = PermissionsService()
     @State private var postEventPermissions: PostEventPermissionsState
 
@@ -68,6 +71,8 @@ struct TriggersSettingsView: View {
                 bindingRow(slot: .mouse, binding: triggerBinding(\.mouseButton))
             }
 
+            trackpadTriggerSection
+
             Section("Global HUD Shortcut") {
                 bindingRow(
                     slot: .globalHUDShortcut,
@@ -115,6 +120,7 @@ struct TriggersSettingsView: View {
             permissions.startPolling()
             if permissions.isGranted { AppDelegate.accessibilityPermissionGranted?() }
             postEventPermissions.refresh()
+            trackpadConflicts = TrackpadSystemSettings.conflicts()
         }
         .onChange(of: permissions.isGranted) { _, granted in
             if granted { AppDelegate.accessibilityPermissionGranted?() }
@@ -149,6 +155,44 @@ struct TriggersSettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private var trackpadTriggerSection: some View {
+        let presentation = TrackpadTriggerSettingsPresentation(
+            isEnabled: coordinator.configuration.triggers.trackpadThreeFingerTap,
+            conflicts: trackpadConflicts,
+            state: trackpadStatus.state
+        )
+        return Section(TrackpadTriggerSettingsPresentation.sectionTitle) {
+            AppKitCheckbox(
+                title: TrackpadTriggerSettingsPresentation.checkboxTitle,
+                isOn: trackpadTriggerBinding,
+                isEnabled: coordinator.isLoaded,
+                accessibilityIdentifier: "triggers.trackpadThreeFingerTap"
+            )
+            Text(TrackpadTriggerSettingsPresentation.caption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ForEach(presentation.warnings, id: \.self) { warning in
+                Label {
+                    Text(warning.text)
+                        .font(.caption)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+
+    private var trackpadTriggerBinding: Binding<Bool> {
+        Binding(
+            get: { coordinator.configuration.triggers.trackpadThreeFingerTap },
+            set: { newValue in
+                coordinator.edit([.triggers]) { $0.triggers.trackpadThreeFingerTap = newValue }
+                trackpadConflicts = TrackpadSystemSettings.conflicts()
+            }
+        )
     }
 
     // MARK: - Rows
@@ -397,46 +441,5 @@ private struct TriggerCollisionAppKitLabel: NSViewRepresentable {
         label.textColor = .systemOrange
         label.setAccessibilityLabel(text)
         label.setAccessibilityIdentifier("triggers.globalHUDShortcut.conflict")
-    }
-}
-
-/// Presentation uses only a durable snapshot; recording and pending edits cannot
-/// claim a newly configured trigger or silently change trial instructions.
-struct TriggerOnboardingGuidance: Equatable {
-    let title: String
-    let instructions: String
-    let settingsAccess: String
-
-    init(savedTriggers: TriggersConfig?, accessibilityGranted: Bool) {
-        if let savedTriggers, case .keyboard = savedTriggers.openSettings {
-            settingsAccess = "Return through the MousePlus menu-bar icon → Settings, or press "
-                + savedTriggers.openSettings.displayString + "."
-        } else {
-            settingsAccess = "Return through the MousePlus menu-bar icon → Settings."
-        }
-        guard let savedTriggers else {
-            title = "Trigger setup"
-            instructions = "Load your configuration before choosing a trigger. If loading failed, use Retry."
-            return
-        }
-        guard let selected = TriggerOnboardingPolicy.eligibleRingBindings(in: savedTriggers).first else {
-            title = "Choose how to open MousePlus"
-            instructions = "Use Record below to choose a keyboard shortcut or mouse button, then choose its mode. "
-                + "Wait for Saved before trying it."
-            return
-        }
-        title = "Try your saved trigger"
-        let target = selected.slot == .globalHUD ? "the Global HUD" : "MousePlus"
-        let trial: String
-        switch selected.binding.mode {
-        case .holdRelease:
-            trial = "Over another app, hold \(selected.binding.displayString) to open \(target). "
-                + "Keep the pointer in the center, away from slices, and press Escape before releasing."
-        case .tapToggle:
-            trial = "Over another app, tap \(selected.binding.displayString) to open \(target). "
-                + "Keep the pointer away from slices and press Escape to dismiss without choosing an action."
-        }
-        instructions = accessibilityGranted ? trial
-            : "Saved: \(selected.binding.displayString). Restore Accessibility permission above before trying it. " + trial
     }
 }

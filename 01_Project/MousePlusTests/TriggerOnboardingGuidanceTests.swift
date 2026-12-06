@@ -59,4 +59,25 @@ final class TriggerOnboardingGuidanceTests: XCTestCase {
         XCTAssertTrue(cleared.settingsAccess.contains("menu-bar icon"))
         XCTAssertFalse(cleared.settingsAccess.contains("press"))
     }
+
+    func testTrackpadOnlyTrialUsesThreeFingerWording() {
+        let guidance = TriggerOnboardingGuidance(
+            savedTriggers: TriggersConfig(trackpadThreeFingerTap: true), accessibilityGranted: true
+        )
+        XCTAssertEqual(guidance.title, "Try your saved trigger")
+        XCTAssertTrue(guidance.instructions.contains("tap lightly with three fingers"))
+        XCTAssertTrue(guidance.instructions.contains("press Escape"))
+        XCTAssertFalse(guidance.instructions.isEmpty)
+        XCTAssertFalse(guidance.instructions.contains("Saved:"))
+    }
+
+    func testTrackpadOnlyWithoutPermissionNamesThreeFingerTap() {
+        let guidance = TriggerOnboardingGuidance(
+            savedTriggers: TriggersConfig(trackpadThreeFingerTap: true), accessibilityGranted: false
+        )
+        XCTAssertTrue(guidance.instructions.hasPrefix(
+            "Saved: three-finger tap. Restore Accessibility permission above before trying it. "
+        ))
+        XCTAssertTrue(guidance.instructions.contains("tap lightly with three fingers"))
+    }
 }

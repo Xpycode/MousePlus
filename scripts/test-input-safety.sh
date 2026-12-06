@@ -32,7 +32,9 @@ Included suites (compiled from real sources in place):
   TrackpadHUDOwnershipTests      (in TriggerServiceTests.swift)
   TrackpadSystemSettingsTests
   TrackpadTapTriggerMonitorTests
+  TrackpadTriggerSettingsTests
   TrackpadTriggerTallyTests
+  TriggerOnboardingGuidanceTests
   TriggerOnboardingPolicyTests
   TriggerRecorderServiceTests
   TriggerServiceTests
