@@ -33,6 +33,8 @@ let package = Package(
                 "Services/RuntimeArmingGate.swift",
                 "Services/RuntimeSafetyCoordinator.swift",
                 "Services/RuntimeTrustMonitor.swift",
+                "Services/ThreeFingerTapClassifier.swift",
+                "Services/TrackpadSystemSettings.swift",
                 "Services/TriggerRecorderService.swift",
                 "Services/TriggerService.swift",
             ]
@@ -55,8 +57,11 @@ let package = Package(
                 "RuntimeArmingGateTests.swift",
                 "RuntimeSafetyCoordinatorTests.swift",
                 "RuntimeTrustMonitorTests.swift",
+                "ThreeFingerTapClassifierTests.swift",
+                "TrackpadSystemSettingsTests.swift",
                 "TriggerRecorderServiceTests.swift",
                 "TriggerServiceTests.swift",
+                "TriggersConfigTrackpadCodingTests.swift",
             ]
         ),
     ],

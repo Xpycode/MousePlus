@@ -28,8 +28,11 @@ Included suites (compiled from real sources in place):
   RuntimeArmingGateTests
   RuntimeSafetyCoordinatorTests
   RuntimeTrustMonitorTests
+  ThreeFingerTapClassifierTests
+  TrackpadSystemSettingsTests
   TriggerRecorderServiceTests
   TriggerServiceTests
+  TriggersConfigTrackpadCodingTests
 
 Excluded suites (not compiled; source closure not headless-safe or needs app target):
   KeystrokeCaptureEditorTests    references AppDelegate (MousePlusApp.swift, @main) and

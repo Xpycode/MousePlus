@@ -136,6 +136,34 @@ final class InputTapRegistryTests: XCTestCase {
         tap.stop()
     }
 
+    @MainActor
+    func testSealedRegistryRefusesBothOptionsWithoutCallingCreator() {
+        for options in [CGEventTapOptions.defaultTap, .listenOnly] {
+            let registry = InputTapRegistry()
+            registry.seal()
+            var creatorCalls = 0
+            let port = SystemEventTapHandle.gatedPortCreation(options: options, registry: registry) { _ in
+                creatorCalls += 1
+                return nil
+            }
+            XCTAssertNil(port)
+            XCTAssertEqual(creatorCalls, 0, "creator must not run when sealed (options \(options.rawValue))")
+        }
+    }
+
+    @MainActor
+    func testUnsealedRegistryPassesRequestedOptionsToCreator() {
+        for options in [CGEventTapOptions.defaultTap, .listenOnly] {
+            let registry = InputTapRegistry()
+            var received: [CGEventTapOptions] = []
+            _ = SystemEventTapHandle.gatedPortCreation(options: options, registry: registry) { opts in
+                received.append(opts)
+                return nil
+            }
+            XCTAssertEqual(received, [options])
+        }
+    }
+
     func testDisableReasonMapping() {
         XCTAssertEqual(InputTapDisableReason(eventType: .tapDisabledByTimeout), .timeout)
         XCTAssertEqual(InputTapDisableReason(eventType: .tapDisabledByUserInput), .userInput)

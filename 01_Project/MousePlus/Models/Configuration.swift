@@ -459,16 +459,23 @@ struct TriggersConfig: Codable, Sendable, Equatable {
     /// way into Settings once the "Identify Input" auto-open was removed.
     var openSettings: TriggerBinding
 
+    /// Opt-in three-finger trackpad tap that opens the ring in tap-toggle style. Off by
+    /// default. A plain flag rather than a `TriggerBinding` case so older builds, which
+    /// decode only the four binding keys, ignore it.
+    var trackpadThreeFingerTap: Bool
+
     init(
         keyboard: TriggerBinding = .none,
         mouseButton: TriggerBinding = .none,
         globalHUDShortcut: TriggerBinding = .none,
-        openSettings: TriggerBinding = TriggersConfig.defaultOpenSettings
+        openSettings: TriggerBinding = TriggersConfig.defaultOpenSettings,
+        trackpadThreeFingerTap: Bool = false
     ) {
         self.keyboard = keyboard
         self.mouseButton = mouseButton
         self.globalHUDShortcut = globalHUDShortcut
         self.openSettings = openSettings
+        self.trackpadThreeFingerTap = trackpadThreeFingerTap
     }
 
     /// Decode-tolerant. `TriggersConfig` previously relied on synthesized `Codable`,
@@ -477,7 +484,7 @@ struct TriggersConfig: Codable, Sendable, Equatable {
     /// configuration down with it. Each field is `decodeIfPresent`-ed with a default
     /// instead, so old configs still load AND existing users inherit the ⌥⌘, hotkey.
     private enum CodingKeys: String, CodingKey {
-        case keyboard, mouseButton, globalHUDShortcut, openSettings
+        case keyboard, mouseButton, globalHUDShortcut, openSettings, trackpadThreeFingerTap
     }
 
     init(from decoder: Decoder) throws {
@@ -486,6 +493,7 @@ struct TriggersConfig: Codable, Sendable, Equatable {
         mouseButton = try c.decodeIfPresent(TriggerBinding.self, forKey: .mouseButton) ?? .none
         globalHUDShortcut = (try? c.decode(TriggerBinding.self, forKey: .globalHUDShortcut)) ?? .none
         openSettings = try c.decodeIfPresent(TriggerBinding.self, forKey: .openSettings) ?? TriggersConfig.defaultOpenSettings
+        trackpadThreeFingerTap = try c.decodeIfPresent(Bool.self, forKey: .trackpadThreeFingerTap) ?? false
     }
 
     func encode(to encoder: Encoder) throws {
@@ -494,6 +502,7 @@ struct TriggersConfig: Codable, Sendable, Equatable {
         try c.encode(mouseButton, forKey: .mouseButton)
         try c.encode(globalHUDShortcut, forKey: .globalHUDShortcut)
         try c.encode(openSettings, forKey: .openSettings)
+        try c.encode(trackpadThreeFingerTap, forKey: .trackpadThreeFingerTap)
     }
 
     /// Out-of-the-box global Settings hotkey: ⌥⌘, (comma = keyCode 43). Mode is
