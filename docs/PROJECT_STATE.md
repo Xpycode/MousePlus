@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-07
 
 ## Identity
 
@@ -12,14 +12,16 @@
 ## Now
 
 - **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
-- **Focus:** Three-finger trackpad tap trigger. All five waves of the [plan](plans/three-finger-tap-trigger-implementation.md) are done on `feature/three-finger-tap-trigger`: tests, build, an independent safety review (no blockers) and an Atlas check of the Settings section passed. Not yet tried live with a trackpad. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
+- **Focus:** Three-finger trackpad tap trigger, live acceptance. All 13 tasks of the [plan](plans/three-finger-tap-trigger-implementation.md) are done on `feature/three-finger-tap-trigger`; D1 decided and implemented. X2 started: a three-finger tap opens the ring on the M1 Max. Permission-loss E1 Part B is deferred until a mouse is available.
 - **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** X2, your live trackpad test with the fresh D1 build (`build/d1-2026-12-06`). Optional any time: X1 with the probe (`scripts/spikes/three-finger-tap/permission-probe/CHECKLIST.md`). Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
-- **Execution:** [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md) — 13/13 tasks; Waves 1–5 complete (239/239 headless tests, Debug build OK, review Blockers 0, Atlas check passed); D1 decided and implemented (243/243); awaiting external checks X1–X5 (X1, X2 ready for you). Also open: [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume after Wave 5](sessions/2026-12-06.md#resume-after-wave-5).
+- **Next:** Finish X2 with the running build (closing, false positives, relaunch, Look up warning, tap-to-click and three-finger-drag passes, no layout jump on the checkbox). Then X3, one week of use. Optional: X1 with the probe. Later: E1 Part B, app-hosted suites, fast-forward `main`.
+- **Execution:** [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md) — 13/13 tasks; D1 decided (243/243 headless); external checks X1–X5 open, X2 in progress (tap opens the ring). Also open: [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (app-hosted suites not run); E1 Part B staged, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-07 Resume](sessions/2026-12-07.md#resume).
 
 ## Recent
 
-- **2026-12-06 D1 decided:** one stall now counts once toward the safety limit (disables within 100 ms share one entry; repeated cycles are still caught). 243 headless tests pass; fresh signed build in `build/d1-2026-12-06`.
+- **2026-12-07 App icon:** the icon no longer sits small on a grey tile in macOS 26. It is now an Icon Composer icon that fills the whole rounded square; the running build has it.
+
+- **2026-12-06 D1 and first live tap:** one stall now counts once toward the safety limit, and a three-finger tap opened the ring live. A brief page jump when changing a trigger in Settings is fixed. 243 headless tests pass.
 
 - **2026-12-06 Three-finger tap Wave 5:** Verification is done: 239 tests pass, the app builds, an independent safety review found no blockers, and the Settings section looks right in the Atlas helper. The review raised one question for you (D1): a single input stall can trip the shared safety limit, and the trackpad listener makes that easier to reach. Not yet tried live.
 
@@ -27,9 +29,6 @@
 
 - **2026-12-06 Three-finger tap Wave 3:** The trackpad tap now reaches the ring: a tap opens it in tap-toggle style and a second tap closes it, listener faults go through the same safety path as the other triggers, and a daily tally counts rings closed without an action. 223 headless tests pass and the app builds; there is no Settings checkbox yet.
 
-- **2026-12-06 Three-finger tap Wave 2:** The trackpad listener (listen-only, through the safe tap gate, no fallback) and the onboarding change (a trackpad-only setup counts as configured) are built and tested; 205 headless tests pass. Review caught one bug before commit: touchless gesture events could have turned a swipe into a tap. Still not wired into the app.
-
-- **2026-12-06 Three-finger tap Wave 1:** The tap classifier, a listen-only option on the safe tap factory, the off-by-default setting, the macOS trackpad-settings lookup and a permission probe app are built and tested (175 headless tests pass). Nothing is wired into the app yet; the probe has not been run.
 
 ## Progress
 

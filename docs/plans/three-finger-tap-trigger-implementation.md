@@ -5,7 +5,7 @@
 > Task state/evidence is authoritative here; TASKS links here and holds backlog/inbox.
 > Follow the master's `reference/task-state.md` for legacy reconciliation and archival.
 
-**Progress:** 13/13 tasks (Waves 1–5 complete); external acceptance: X1–X5 open (X1 and X2 ready for the user); D1 decided (option a).
+**Progress:** 13/13 tasks (Waves 1–5 complete); external acceptance: X1–X5 open (X2 in progress: tap opens the ring; X1 ready); D1 decided (option a).
 **Task states:** unchecked = pending / implemented-unverified / blocked (name gate);
 checked = complete with required evidence. Task identity includes this plan path plus ID.
 **Created:** 2026-12-06. **Status:** in progress; all implementation and verification waves done 2026-12-06; external checks remain (D1 decided).
