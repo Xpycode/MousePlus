@@ -23,6 +23,168 @@ final class TriggerServiceTests: XCTestCase {
         return c
     }
 
+    @MainActor
+    private func makeWithTrackpad() -> (TriggerService, SvcKeyboardMonitor, SvcKeyboardMonitor, SvcMouseMonitor, SvcTrackpadMonitor) {
+        let ctx = SvcKeyboardMonitor(), glob = SvcKeyboardMonitor(), mouse = SvcMouseMonitor()
+        let pad = SvcTrackpadMonitor()
+        let service = TriggerService(
+            contextualKeyboardMonitor: ctx, globalKeyboardMonitor: glob,
+            mouseButtonMonitor: mouse, trackpadTapMonitor: pad
+        )
+        return (service, ctx, glob, mouse, pad)
+    }
+
+    private func padConfig(tap: Bool, keyboard: TriggerBinding = .none) -> TriggersConfig {
+        var c = config(keyboard: keyboard)
+        c.trackpadThreeFingerTap = tap
+        return c
+    }
+
+    private let padSource = TriggerSource(route: .contextual, physicalSource: .trackpadThreeFingerTap)
+
+    @MainActor
+    func testTrackpadFlagOffNeverStartsMonitor() {
+        let (service, _, _, _, pad) = makeWithTrackpad()
+        service.start(config: padConfig(tap: false))
+        XCTAssertEqual(pad.startCount, 0)
+        XCTAssertEqual(service.trackpadListenerState, .off)
+    }
+
+    @MainActor
+    func testTrackpadFlagOnStartsMonitorOnce() {
+        let (service, _, _, _, pad) = makeWithTrackpad()
+        service.start(config: padConfig(tap: true))
+        XCTAssertEqual(pad.startCount, 1)
+        XCTAssertEqual(service.trackpadListenerState, .running)
+    }
+
+    @MainActor
+    func testTogglingTrackpadFlagTouchesOnlyTrackpadMonitor() {
+        let (service, ctx, glob, mouse, pad) = makeWithTrackpad()
+        service.start(config: padConfig(tap: false))
+        let before = [ctx.startCount, glob.startCount, mouse.startCount, ctx.stopCount, glob.stopCount, mouse.stopCount]
+        service.updateConfig(padConfig(tap: true))
+        XCTAssertEqual(pad.startCount, 1)
+        service.updateConfig(padConfig(tap: false))
+        XCTAssertEqual(pad.startCount, 1)
+        XCTAssertEqual(pad.stopCount, 3) // start()'s teardown + one per toggle
+        XCTAssertEqual(
+            [ctx.startCount, glob.startCount, mouse.startCount, ctx.stopCount, glob.stopCount, mouse.stopCount], before
+        )
+    }
+
+    @MainActor
+    func testOtherBindingChangesDoNotRestartTrackpadMonitor() {
+        let (service, _, _, _, pad) = makeWithTrackpad()
+        service.start(config: padConfig(tap: true))
+        service.updateConfig(padConfig(tap: true, keyboard: key))
+        XCTAssertEqual(pad.startCount, 1)
+        XCTAssertEqual(pad.stopCount, 1)
+    }
+
+    @MainActor
+    func testTrackpadStopResumeAndStoppedServiceStaysStopped() {
+        let (service, _, _, _, pad) = makeWithTrackpad()
+        service.resume()
+        XCTAssertEqual(pad.resumeCount, 0)
+        service.start(config: padConfig(tap: true))
+        service.resume()
+        XCTAssertEqual(pad.resumeCount, 1)
+        service.stop()
+        XCTAssertEqual(service.trackpadListenerState, .off)
+        let stops = pad.stopCount
+        service.updateConfig(padConfig(tap: false))
+        service.updateConfig(padConfig(tap: true))
+        XCTAssertEqual(pad.startCount, 1)
+        XCTAssertEqual(pad.stopCount, stops)
+    }
+
+    @MainActor
+    func testTrackpadTapYieldsSingleDownAndNoUp() async {
+        let (service, ctx, _, _, pad) = makeWithTrackpad()
+        service.start(config: padConfig(tap: true, keyboard: key))
+        var it = service.events.makeAsyncIterator()
+        pad.sendTap(at: CGPoint(x: 12, y: 34))
+        ctx.sendDown()
+        guard case let .down(source, mode, point)? = await it.next() else { return XCTFail() }
+        XCTAssertEqual(source, padSource)
+        XCTAssertEqual(mode, .tapToggle)
+        XCTAssertEqual(point, CGPoint(x: 12, y: 34))
+        // The sentinel proves no .up/.cancel followed the tap.
+        guard case let .down(next, _, _)? = await it.next() else { return XCTFail("unexpected event after tap") }
+        XCTAssertNotEqual(next, padSource)
+    }
+
+    @MainActor
+    func testLateTapAfterStopYieldsNothing() async {
+        let (service, _, _, mouse, pad) = makeWithTrackpad()
+        var c = padConfig(tap: true)
+        c.mouseButton = button
+        service.start(config: c)
+        var it = service.events.makeAsyncIterator()
+        let late = pad.capturedOnTap
+        service.stop()
+        XCTAssertNil(pad.capturedOnTap)
+        late?(CGPoint(x: 1, y: 1)) // bypasses the fake's clearing; the service must ignore it
+        service.start(config: c)
+        mouse.sendDown(at: .zero)
+        guard case let .down(source, _, _)? = await it.next() else { return XCTFail() }
+        XCTAssertNotEqual(source, padSource)
+    }
+
+    @MainActor
+    func testTrackpadDisableReportsOnlyTrackpadCallback() {
+        let (service, _, _, _, pad) = makeWithTrackpad()
+        var padReasons: [InputTapDisableReason] = []
+        var generic = 0
+        service.onTrackpadDisabled = { padReasons.append($0) }
+        service.onDisabled = { _ in generic += 1 }
+        service.start(config: padConfig(tap: true))
+        pad.fireDisabled(.timeout)
+        XCTAssertEqual(padReasons, [.timeout])
+        XCTAssertEqual(generic, 0)
+        XCTAssertEqual(pad.resumeCount, 0)
+        XCTAssertEqual(service.trackpadListenerState, .running)
+    }
+
+    @MainActor
+    func testTrackpadInstallFailureReportsOnlyTrackpadCallbackAndFinalState() {
+        let (service, _, _, _, pad) = makeWithTrackpad()
+        pad.failInstallOnStart = true
+        var padFailures = 0, generic = 0
+        var states: [TrackpadListenerState] = []
+        service.onTrackpadInstallFailed = { padFailures += 1 }
+        service.onInstallFailed = { generic += 1 }
+        service.onTrackpadListenerStateChange = { states.append($0) }
+        service.start(config: padConfig(tap: true))
+        XCTAssertEqual(padFailures, 1)
+        XCTAssertEqual(generic, 0)
+        XCTAssertEqual(service.trackpadListenerState, .couldNotStart)
+        XCTAssertEqual(states, [.couldNotStart])
+        XCTAssertEqual(pad.startCount, 1) // no retry
+    }
+
+    @MainActor
+    func testTrackpadListenerStateTransitionsReportOnlyChanges() {
+        let (service, _, _, _, pad) = makeWithTrackpad()
+        var states: [TrackpadListenerState] = []
+        service.onTrackpadListenerStateChange = { states.append($0) }
+        service.start(config: padConfig(tap: false))
+        XCTAssertEqual(states, [])
+        service.updateConfig(padConfig(tap: true))
+        XCTAssertEqual(states, [.running])
+        service.start(config: padConfig(tap: true)) // restart, same final state
+        XCTAssertEqual(states, [.running])
+        pad.fireDisabled(.timeout)
+        XCTAssertEqual(states, [.running])
+        service.updateConfig(padConfig(tap: false))
+        XCTAssertEqual(states, [.running, .off])
+        service.updateConfig(padConfig(tap: true))
+        service.stop()
+        service.stop()
+        XCTAssertEqual(states, [.running, .off, .running, .off])
+    }
+
     private func isCancel(_ e: TriggerEvent?) -> TriggerSource? {
         if case let .cancel(source)? = e { return source }
         return nil
@@ -167,4 +329,56 @@ private final class SvcMouseMonitor: MouseButtonTriggerMonitoring {
     func sendDown(at p: CGPoint) { onDown?(p) }
     func fireDisabled(_ r: InputTapDisableReason) { onDisabled?(r) }
     func fireInstallFailed() { onInstallFailed?() }
+}
+
+@MainActor
+private final class SvcTrackpadMonitor: TrackpadTapTriggerMonitoring {
+    private var onTap: ((CGPoint) -> Void)?
+    private var onDisabled: ((InputTapDisableReason) -> Void)?
+    private var onInstallFailed: (() -> Void)?
+    private(set) var startCount = 0, stopCount = 0, resumeCount = 0
+    var failInstallOnStart = false
+    var capturedOnTap: ((CGPoint) -> Void)? { onTap }
+
+    func start(onTap: @escaping (CGPoint) -> Void) {
+        startCount += 1; self.onTap = onTap
+        if failInstallOnStart { onInstallFailed?() }
+    }
+    func stop() { stopCount += 1; onTap = nil }
+    func resume() { resumeCount += 1 }
+    func setFaultHandlers(onDisabled: @escaping (InputTapDisableReason) -> Void,
+                          onInstallFailed: @escaping () -> Void) {
+        self.onDisabled = onDisabled; self.onInstallFailed = onInstallFailed
+    }
+    func sendTap(at p: CGPoint) { onTap?(p) }
+    func fireDisabled(_ r: InputTapDisableReason) { onDisabled?(r) }
+}
+
+final class TrackpadHUDOwnershipTests: XCTestCase {
+    private let pad = TriggerSource(route: .contextual, physicalSource: .trackpadThreeFingerTap)
+    private let keyContextual = TriggerSource(route: .contextual, physicalSource: .keyboard(keyCode: 96, modifiers: 0))
+    private let keyGlobal = TriggerSource(route: .global, physicalSource: .keyboard(keyCode: 97, modifiers: 0))
+
+    private func down(_ s: TriggerSource, _ m: TriggerMode) -> TriggerEvent {
+        .down(source: s, mode: m, pointerLocation: .zero)
+    }
+
+    func testSecondTrackpadTapWhileVisibleDismisses() {
+        var o = HUDInvocationOwnership()
+        XCTAssertEqual(o.handle(down(pad, .tapToggle)), .show)
+        XCTAssertEqual(o.handle(down(pad, .tapToggle)), .dismiss)
+    }
+
+    func testTrackpadTapDismissesKeyboardHoldAndKeyboardReleaseIsIgnored() {
+        var o = HUDInvocationOwnership()
+        XCTAssertEqual(o.handle(down(keyContextual, .holdRelease)), .show)
+        XCTAssertEqual(o.handle(down(pad, .tapToggle)), .dismiss)
+        XCTAssertEqual(o.handle(.up(source: keyContextual, mode: .holdRelease, pointerLocation: .zero)), .ignore)
+    }
+
+    func testTrackpadTapReplacesVisibleGlobalRoute() {
+        var o = HUDInvocationOwnership()
+        XCTAssertEqual(o.handle(down(keyGlobal, .tapToggle)), .show)
+        XCTAssertEqual(o.handle(down(pad, .tapToggle)), .replace)
+    }
 }

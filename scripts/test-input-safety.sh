@@ -29,6 +29,7 @@ Included suites (compiled from real sources in place):
   RuntimeSafetyCoordinatorTests
   RuntimeTrustMonitorTests
   ThreeFingerTapClassifierTests
+  TrackpadHUDOwnershipTests      (in TriggerServiceTests.swift)
   TrackpadSystemSettingsTests
   TrackpadTapTriggerMonitorTests
   TriggerOnboardingPolicyTests

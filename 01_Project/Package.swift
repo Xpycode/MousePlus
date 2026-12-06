@@ -24,6 +24,7 @@ let package = Package(
                 "Models/SnapZone.swift",
                 "Utilities/HUDColorResolver.swift",
                 "Utilities/HUDMotionPolicy.swift",
+                "Utilities/HUDInvocationOwnership.swift",
                 "Utilities/HUDTriggerRouting.swift",
                 "Utilities/RadialGeometry.swift",
                 "Utilities/TriggerOnboardingPolicy.swift",

@@ -4,6 +4,7 @@ import AppKit
 enum TriggerPhysicalSource: Equatable, Hashable, Sendable {
     case keyboard(keyCode: UInt16, modifiers: UInt)
     case mouseButton(buttonNumber: Int)
+    case trackpadThreeFingerTap
 }
 
 /// Route and physical origin travel together on every event. Keeping this as
@@ -30,6 +31,11 @@ enum TriggerEvent: Sendable {
     case cancel(source: TriggerSource)
 }
 
+/// Observable state of the three-finger tap listener, for the app's status UI.
+enum TrackpadListenerState: Equatable, Sendable {
+    case off, running, couldNotStart
+}
+
 /// Owns the active trigger bindings and emits a unified event stream.
 ///
 /// Replaces the older single-purpose `HotkeyService`. All three HUD monitors
@@ -43,6 +49,9 @@ final class TriggerService {
     private let contextualKeyboardMonitor: any KeyboardTriggerMonitoring
     private let globalKeyboardMonitor: any KeyboardTriggerMonitoring
     private let mouseButtonMonitor: any MouseButtonTriggerMonitoring
+    private let trackpadTapMonitor: any TrackpadTapTriggerMonitoring
+    private var isStartingTrackpadMonitor = false
+    private var trackpadInstallFailedDuringStart = false
     private var currentConfig: TriggersConfig = .default
     private var isRunning = false
     private var activeContextualKeyboardSource: TriggerSource?
@@ -54,11 +63,18 @@ final class TriggerService {
     var onDisabled: ((InputTapDisableReason) -> Void)?
     /// A consuming tap could not be installed. No fallback is installed.
     var onInstallFailed: (() -> Void)?
+    /// Trackpad faults are reported separately; the trackpad never holds a source,
+    /// so a disable cancels nothing and the listener stays off until `resume()`.
+    var onTrackpadDisabled: ((InputTapDisableReason) -> Void)?
+    var onTrackpadInstallFailed: (() -> Void)?
+    private(set) var trackpadListenerState: TrackpadListenerState = .off
+    var onTrackpadListenerStateChange: ((TrackpadListenerState) -> Void)?
 
     init(
         contextualKeyboardMonitor: (any KeyboardTriggerMonitoring)? = nil,
         globalKeyboardMonitor: (any KeyboardTriggerMonitoring)? = nil,
-        mouseButtonMonitor: (any MouseButtonTriggerMonitoring)? = nil
+        mouseButtonMonitor: (any MouseButtonTriggerMonitoring)? = nil,
+        trackpadTapMonitor: (any TrackpadTapTriggerMonitoring)? = nil
     ) {
         let (events, continuation) = AsyncStream<TriggerEvent>.makeStream()
         self.events = events
@@ -66,6 +82,7 @@ final class TriggerService {
         self.contextualKeyboardMonitor = contextualKeyboardMonitor ?? KeyboardTriggerMonitor()
         self.globalKeyboardMonitor = globalKeyboardMonitor ?? KeyboardTriggerMonitor()
         self.mouseButtonMonitor = mouseButtonMonitor ?? MouseButtonTriggerMonitor()
+        self.trackpadTapMonitor = trackpadTapMonitor ?? TrackpadTapTriggerMonitor()
         wireFaultHandlers()
     }
 
@@ -94,6 +111,24 @@ final class TriggerService {
             },
             onInstallFailed: { [weak self] in self?.onInstallFailed?() }
         )
+        trackpadTapMonitor.setFaultHandlers(
+            onDisabled: { [weak self] reason in self?.onTrackpadDisabled?(reason) },
+            onInstallFailed: { [weak self] in
+                guard let self else { return }
+                if self.isStartingTrackpadMonitor {
+                    self.trackpadInstallFailedDuringStart = true
+                } else {
+                    self.setTrackpadListenerState(.couldNotStart)
+                }
+                self.onTrackpadInstallFailed?()
+            }
+        )
+    }
+
+    private func setTrackpadListenerState(_ state: TrackpadListenerState) {
+        guard state != trackpadListenerState else { return }
+        trackpadListenerState = state
+        onTrackpadListenerStateChange?(state)
     }
 
     private func cancelHeld(_ source: inout TriggerSource?) {
@@ -108,6 +143,7 @@ final class TriggerService {
         contextualKeyboardMonitor.resume()
         globalKeyboardMonitor.resume()
         mouseButtonMonitor.resume()
+        trackpadTapMonitor.resume()
     }
 
     func start(config: TriggersConfig) {
@@ -150,6 +186,10 @@ final class TriggerService {
             globalKeyboardMonitor.stop()
             startGlobalKeyboardMonitor()
         }
+        if previous.trackpadThreeFingerTap != config.trackpadThreeFingerTap {
+            trackpadTapMonitor.stop()
+            startTrackpadTapMonitor()
+        }
     }
 
     func stop() {
@@ -158,12 +198,14 @@ final class TriggerService {
         cancelHeld(&activeContextualKeyboardSource)
         cancelHeld(&activeGlobalKeyboardSource)
         cancelHeld(&activeMouseSource)
+        setTrackpadListenerState(.off)
     }
 
     private func stopMonitors() {
         contextualKeyboardMonitor.stop()
         globalKeyboardMonitor.stop()
         mouseButtonMonitor.stop()
+        trackpadTapMonitor.stop()
     }
 
     private func takeActiveSource(_ source: inout TriggerSource?) -> TriggerSource? {
@@ -186,6 +228,7 @@ final class TriggerService {
         startContextualKeyboardMonitor()
         startGlobalKeyboardMonitor()
         startMouseButtonMonitor()
+        startTrackpadTapMonitor()
     }
 
     private func startContextualKeyboardMonitor() {
@@ -240,6 +283,25 @@ final class TriggerService {
                 }
             )
         }
+    }
+
+    private func startTrackpadTapMonitor() {
+        guard currentConfig.trackpadThreeFingerTap else {
+            setTrackpadListenerState(.off)
+            return
+        }
+        let source = TriggerSource(route: .contextual, physicalSource: .trackpadThreeFingerTap)
+        isStartingTrackpadMonitor = true
+        trackpadInstallFailedDuringStart = false
+        trackpadTapMonitor.start(onTap: { [weak self] pointerLocation in
+            guard let self, self.isRunning else { return }
+            self.continuation.yield(.down(
+                source: source, mode: .tapToggle, pointerLocation: pointerLocation
+            ))
+        })
+        isStartingTrackpadMonitor = false
+        // Only the final outcome of a start is reported (no transient .running).
+        setTrackpadListenerState(trackpadInstallFailedDuringStart ? .couldNotStart : .running)
     }
 
     private func startMouseButtonMonitor() {
@@ -331,6 +393,27 @@ extension MouseButtonTriggerMonitoring {
 }
 
 extension MouseButtonTriggerMonitor: MouseButtonTriggerMonitoring {
+    func setFaultHandlers(
+        onDisabled: @escaping (InputTapDisableReason) -> Void,
+        onInstallFailed: @escaping () -> Void
+    ) {
+        self.onDisabled = onDisabled
+        self.onInstallFailed = onInstallFailed
+    }
+}
+
+@MainActor
+protocol TrackpadTapTriggerMonitoring: AnyObject {
+    func start(onTap: @escaping (CGPoint) -> Void)
+    func stop()
+    func resume()
+    func setFaultHandlers(
+        onDisabled: @escaping (InputTapDisableReason) -> Void,
+        onInstallFailed: @escaping () -> Void
+    )
+}
+
+extension TrackpadTapTriggerMonitor: TrackpadTapTriggerMonitoring {
     func setFaultHandlers(
         onDisabled: @escaping (InputTapDisableReason) -> Void,
         onInstallFailed: @escaping () -> Void
