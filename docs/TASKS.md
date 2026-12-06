@@ -5,13 +5,22 @@
 ## Active plan
 
 [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md): R0–R6 done
-(7/7), G1 passed; E1 open: Part A passed 2026-11-13, Part B authorized, pending. Plan owns status/evidence. Original onboarding E1 below remains failed/open;
+(7/7), G1 passed; E1 open: Part A passed 2026-11-13, Part B authorized and staged on the merged build (2026-12-06), deferred until a mouse is available. Plan owns status/evidence. Original onboarding E1 below remains failed/open;
 its historical checkbox is retained, not counted as remediation progress.
 [Use Global ring](plans/use-global-ring.md) is complete (merged from `main` on 2026-12-06).
 
 ## Backlog
 <!-- Ideas and future work. Added by /interview, user input, or discovered during development. -->
 <!-- Priority: top = highest, bottom = lowest -->
+
+- [x] **Three-finger tap spike (2026-12-06):** done. The public listen-only gesture-event route
+  detected 35 of 35 three-finger taps with no false positives and matched the private
+  MultitouchSupport route on all 84 touch sequences. Tool: `scripts/spikes/three-finger-tap/`.
+  Evidence and limits: [2026-12-06 Progress](sessions/2026-12-06.md#progress).
+
+- [ ] **Decide (user):** spec a three-finger tap trackpad trigger on the public route? Open points
+  for the spec: Look up conflict when the system's three-finger tap is on, palm rejection while
+  typing, external trackpads, and which permission the listen-only tap needs inside MousePlus.
 
 - [ ] **Inbox (2026-11-22):** in the Atlas helper, the Add App HUD picker didn't list Safari (Activity Monitor was listed). Check whether the picker skips Safari's location (`/Applications/Safari.app` is a cryptex-backed app) on a real desktop.
 

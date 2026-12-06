@@ -1,0 +1,5 @@
+{"guided":false,"maxDuration":0.29999999999999999,"maxMoveMM":4,"os":"Version 27.2 (Build 26B5091g)","routeA":{"accessibility":true,"inputMonitoring":true,"started":true},"routeB":{"devices":1,"startCodes":[0],"started":true},"seconds":4,"started":"2026-12-06T09:41:02Z","type":"meta"}
+{"label":"free","t":0.068000000000000005,"type":"phase"}
+{"click":false,"closedBy":"lift","dur":1.004,"frames":125,"landSpread":0.017000000000000001,"maxFingers":2,"moveMM":18.462,"moveNorm":0.189,"phase":"free","route":"B","start":774363.64500000002,"type":"seq","verdict":"other"}
+{"click":false,"closedBy":"lift","dur":1.0049999999999999,"frames":195,"landSpread":0.016,"maxFingers":2,"moveMM":18.914000000000001,"moveNorm":0.188,"phase":"free","route":"A","start":774363.64599999995,"type":"seq","verdict":"other"}
+{"reason":"time limit","t":4.0839999999999996,"type":"end"}

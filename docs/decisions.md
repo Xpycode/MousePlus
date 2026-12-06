@@ -4,6 +4,28 @@ This file tracks the WHY behind technical and design decisions.
 
 ---
 
+## 2026-12-06 - Reconcile the diverged Macs: permission-safe tap wins, Global-only synchronous edits
+
+**Context:** `fix/hud-live-remediation` (permission-loss R0–R6, M1 Max) and `main` (App HUD
+inheritance, M4 Pro) diverged from `99c8444`. Both had changed the mouse trigger tap and the menu
+editor model.
+
+**Decision:** Merge `main` into the branch. Keep the branch's registry-owned consuming tap, which has no silent
+re-enable and no passive fallback. Main's re-implementation had both, which the R2 decision
+removed on purpose. Adopt main's `cocoaScreenPoint` helper. In `MenuEditorModel`, the branch's
+synchronous `onContentChange` fires from the stored rings only while editing Global. App HUD edits
+keep main's path, merging once `inheritanceEditState` changes, because a ring write and its origin
+bookkeeping land in separate steps. Take main's stateless editor preview. Keep the sidebar profile
+tree over main's popup (pending user confirmation).
+
+**Alternatives:** take main's tap (reintroduces the input-lock hazard); fire synchronously in
+App HUDs too (could save a half-updated inheritance state).
+
+**Consequences:** `main` is fast-forwarded only after app-hosted suites and E1 Part B pass on the
+merged build. Merge commit `e36174f`; [session](sessions/2026-12-06.md).
+
+---
+
 ## 2026-11-27 - Address Settings test keystrokes to the displayed app
 
 Settings previously restored focus before posting a keystroke through the system event tap. Calculator regained focus and MousePlus reported success, but the clipboard still held its previous value. Naming a recipient in Settings requires both keyboard events to reach the same process, even when focus changes during a save.

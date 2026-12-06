@@ -12,10 +12,10 @@
 ## Now
 
 - **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
-- **Focus:** Permission-loss remediation revision 2, now merged with `main` (App HUD inheritance, Use Global ring, Nov 18–27 M4 Pro work). E1 Part B, the only open gate, runs on the merged build.
+- **Focus:** Three-finger trackpad tap. The test-only spike passed on December 6: the public gesture-event route detected 35 of 35 taps with no false positives and matched the private multitouch framework on every touch. Awaiting your decision to spec it as a trigger. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
 - **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** Run E1 Part B on the merged build (`fix/hud-live-remediation`, merge of 2026-12-06): handoff in [2026-12-06](sessions/2026-12-06.md). Then fast-forward `main`. Trackpad trigger (three-finger click/tap) is a candidate spec after Part B.
-- **Execution:** [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete (R0–R6; 143/143 headless tests, Debug build succeeded, not launched); E1 Part A passed, Part B authorized and prepared, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-11-15 Resume](sessions/2026-11-15.md#resume).
+- **Next:** Decide whether to spec the three-finger tap trigger: [2026-12-06 spike result](sessions/2026-12-06.md#progress). Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
+- **Execution:** [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (145/145 headless tests, app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume](sessions/2026-12-06.md#resume).
 
 ## Recent
 
