@@ -146,7 +146,9 @@ struct TriggersSettingsView: View {
             Text(guidance.instructions)
                 .font(.callout)
                 .accessibilityIdentifier("triggers.onboarding.instructions")
-            if coordinator.dirtyFields.contains(.triggers) {
+            // Only after a failed save: during a normal save "Saving…" already says it,
+            // and showing the line for that moment shifts the whole page under the pointer.
+            if coordinator.dirtyFields.contains(.triggers), case .saveFailed = coordinator.status {
                 Text("Trigger changes are not saved yet. Guidance uses the last saved binding.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
