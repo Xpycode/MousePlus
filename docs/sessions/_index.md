@@ -10,7 +10,7 @@
 
 | Date | Focus | Outcome | Log |
 |------|-------|---------|-----|
-| 2026-12-06 | Reconcile diverged Macs; stage E1 Part B; three-finger tap spike, spec and plan | Merged `main` (Nov 18–27) into the permission-loss branch; build OK, 145/145 headless; Part B staged, deferred. Three-finger tap: spike passed (35/35), spec answered, plan written; Waves 1–2 done (7/13, 205/205 headless). Next: `/execute` Wave 3. | [Log](2026-12-06.md#resume-after-wave-2) |
+| 2026-12-06 | Reconcile diverged Macs; stage E1 Part B; three-finger tap spike, spec and plan | Merged `main` (Nov 18–27) into the permission-loss branch; build OK, 145/145 headless; Part B staged, deferred. Three-finger tap: spike passed (35/35), spec answered, plan written; Waves 1–3 done (9/13, 223/223 headless, build OK). Next: `/execute` Wave 4 (Settings section). | [Log](2026-12-06.md#resume-after-wave-3) |
 | 2026-11-27 | Settings layout, menu preview, Test Action and profile saves | Verified the layout fix, Calculator targeting and Finder profile recovery. All 119 focused persistence and inheritance tests passed. M4 Pro helper cleanup is pending. Next, reproduce Safari missing from the app picker. | [Log](2026-11-27.md#resume) |
 | 2026-11-26 | Retry MousePlus Accessibility approval | The signed baseline requested access again. The picker disabled Open while the macOS permission alert remained available. Check the Accessibility list from that alert before testing the second build. | [Log](2026-11-26.md) |
 | 2026-11-25 | Check Accessibility across signed builds | The installed baseline passed signature verification. The helper's Accessibility picker kept Open disabled for both copies. Diagnose the first grant before testing the second build. | [Log](2026-11-25.md) |

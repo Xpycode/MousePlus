@@ -5,10 +5,10 @@
 > Task state/evidence is authoritative here; TASKS links here and holds backlog/inbox.
 > Follow the master's `reference/task-state.md` for legacy reconciliation and archival.
 
-**Progress:** 7/13 tasks (Waves 1–2 complete); external acceptance: X1–X5 open (X1 now ready for the user).
+**Progress:** 9/13 tasks (Waves 1–3 complete); external acceptance: X1–X5 open (X1 now ready for the user).
 **Task states:** unchecked = pending / implemented-unverified / blocked (name gate);
 checked = complete with required evidence. Task identity includes this plan path plus ID.
-**Created:** 2026-12-06. **Status:** in progress; Waves 1–2 done 2026-12-06, Wave 3 (3.1) ready.
+**Created:** 2026-12-06. **Status:** in progress; Waves 1–3 done 2026-12-06, Wave 4 (4.1) ready.
 
 ## Goal
 
@@ -206,7 +206,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
 
 ### Wave 3 (serial integration: shared service, then the shared `@main` file)
 
-- [ ] **3.1**: Trigger service integration -> `Services/TriggerService.swift`
+- [x] **3.1**: Trigger service integration -> `Services/TriggerService.swift`
   - Depends on: 1.3, 2.1. External gates: none
   - Owns: `Services/TriggerService.swift`, `MousePlusTests/TriggerServiceTests.swift`
   - Interface: as above.
@@ -216,8 +216,11 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
     stopped service stays stopped. Ownership tests cover a second tap closing the ring and a tap
     during another source's hold-release.
   - Backpressure: `scripts/test-input-safety.sh --suite TriggerServiceTests`
+  - Recorded: 16/16 `TriggerServiceTests` (10 new) and 3/3 `TrackpadHUDOwnershipTests`; schedule
+    repair: `HUDInvocationOwnership` moved unchanged out of `MousePlusApp.swift` so the ownership
+    tests run headless.
 
-- [ ] **3.2**: App wiring, status and daily-use tally -> `MousePlusApp.swift`
+- [x] **3.2**: App wiring, status and daily-use tally -> `MousePlusApp.swift`
   - Depends on: 3.1. External gates: none
   - Owns: `MousePlusApp.swift` (coordinator-serialized), new `Services/TrackpadTriggerStatus.swift`,
     new `Utilities/TrackpadTriggerTally.swift`, `MousePlusTests/TrackpadTriggerTallyTests.swift`
@@ -227,6 +230,10 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
     opened by the trackpad and those closed without an action, per day, and logs one
     default-level line each with counts only.
   - Backpressure: `scripts/test-input-safety.sh --all`, then the Debug build (build only)
+  - Recorded: 5/5 `TrackpadTriggerTallyTests`; `--all` 223/223; Debug build succeeded, not
+    launched. No exhaustive `TriggerPhysicalSource` switch exists; the one `if case .mouseButton`
+    (`replaceRingInvocation`) correctly treats the trackpad as non-mouse. App hooks for the tally
+    are not headless-testable; they are covered by X2/X3.
 
 ### Wave 4 (single task: one view file)
 
@@ -337,6 +344,21 @@ trigger off, before adding it to that test.
   (`testGestureEventWithoutTouchesDoesNotCloseSequence`, red then green).
 - 2.2: the trackpad `RingBinding` carries `binding: .none`; consumers must branch on `slot`.
   `TriggersSettingsView.swift:422` does not yet, so 4.1 must add trackpad-only guidance there.
+- Wave 3 schedule repair (coordinator): `HUDInvocationOwnership` lived in the `@main` file, outside
+  the headless package, so 3.1's ownership tests could not run. It moved unchanged to
+  `Utilities/HUDInvocationOwnership.swift` before dispatch.
+- 3.1 (accepted interface for 3.2/4.1): `TriggerService` gains `onTrackpadDisabled`,
+  `onTrackpadInstallFailed` (trackpad faults never reach `onDisabled`/`onInstallFailed`),
+  `TrackpadListenerState` (`off`, `running`, `couldNotStart`), `trackpadListenerState` and
+  `onTrackpadListenerStateChange` (fires on real change only; a start reports only its final
+  state; a disable leaves it unchanged; a later install failure sets `couldNotStart`).
+- 3.2 (for 4.1): the Settings section reads `TrackpadTriggerStatus.shared.state` (`@Observable`,
+  main actor). Tally semantics: a ring counts as opened by the trackpad only once it is actually
+  presented; "with an action" means `requestClose` fired (an action ran or the center Settings
+  control was pressed). A second tap, Escape, a click outside and a loss-path close all count as
+  closed without an action, so X3's number is an upper bound on accidental openings. A replace to
+  a non-trackpad source drops the ring from the tally. Data: UserDefaults
+  `TrackpadTriggerTally.daily`, 30 days; log category `TrackpadTally` at notice level.
 - 1.5: the spike's `--self-test` only tests its classifier, so the probe checks its own result
   format (`--self-test`, `--validate`). Its listening path is compiled but has never run.
 
@@ -352,6 +374,7 @@ trigger off, before adding it to that test.
 |---|---|---|---|---|
 | Wave 1: 1.1, 1.2, 1.3, 1.4, 1.5 (2026-12-06) | Five parallel fresh-context agents, disjoint files; coordinator owned `Package.swift`, the harness suite list and Git | Each agent ran its suite in an isolated scratch build (1.1: 15/15; 1.2: 24/24 incl. monitor suites; 1.3: 17/17; 1.4: 8/8). Coordinator: `scripts/test-input-safety.sh --all` → 175/175 (145 before + 30 new), rc 0. 1.5: `build.sh` signed with Apple Development; `--self-test` and `--validate` passed; never launched in listening mode. No Xcode app build in this wave (not required; 3.2 and 5.1 build) | `4ab021e` (1.1–1.4), `6a3cb02` (1.5) | Next: Wave 2 (2.1, 2.2). X1 can run now (user, about five minutes, `permission-probe/CHECKLIST.md`) |
 | Wave 2: 2.1, 2.2 (2026-12-06) | Two parallel fresh-context agents, disjoint files; coordinator pre-registered both in `Package.swift` and the harness list, reviewed both diffs and fixed one 2.1 finding (touchless gesture events) with a red-then-green test | Agents in isolated scratch builds (2.1: 14/14 + 19 neighbouring; 2.2: 15/15). Coordinator: `scripts/test-input-safety.sh --all` → 205/205 (175 + 15 monitor + 15 policy, now headless), rc 0. No Xcode app build (3.2 and 5.1 build) | `ac7c8a0` (2.1, 2.2) | Next: Wave 3, 3.1 then 3.2 (serial). X1 still open for the user |
+| Wave 3: 3.1, 3.2 (2026-12-06) | Serial (3.2 consumes 3.1's interface and edits the shared `@main` file): one fresh-context agent each. Coordinator first moved `HUDInvocationOwnership` out of `MousePlusApp.swift` (schedule repair), pre-registered 3.2's files in `Package.swift` and the harness list, and reviewed both diffs (no findings) | Coordinator: after 3.1 `--all` → 218/218; after 3.2 `--all` → 223/223, rc 0; `xcodebuild … -configuration Debug build` rc 0, BUILD SUCCEEDED, no warnings in touched files. Build not launched: intermediate (no Settings control yet), and the staged E1 Part B instance is running | `5333890` (3.1 + ownership move), `4d0b9b6` (3.2) | Next: Wave 4, 4.1 Settings section. X1 still open for the user |
 
 ---
 *Keep active while required work or acceptance is incomplete. On completion, archive with execution

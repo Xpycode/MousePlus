@@ -12,12 +12,14 @@
 ## Now
 
 - **Phase:** Build — permission-loss remediation implemented (Waves 1–5); E1 Part A passed, E1 open. <!-- Phase changed: 2026-11-13 -->
-- **Focus:** Three-finger trackpad tap trigger. Waves 1–2 of the [plan](plans/three-finger-tap-trigger-implementation.md) are done on `feature/three-finger-tap-trigger`: the tap classifier, the off-by-default setting, the trackpad-settings lookup, a permission probe for X1, the listen-only trackpad listener, and onboarding that counts the trackpad as a trigger. Nothing is wired into the app yet. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
+- **Focus:** Three-finger trackpad tap trigger. Waves 1–3 of the [plan](plans/three-finger-tap-trigger-implementation.md) are done on `feature/three-finger-tap-trigger`: the listener is wired into the app (faults go through the safety coordinator, a status for Settings, a daily tally of accidental openings), but there is no Settings checkbox yet, so it cannot be switched on. Permission-loss E1 Part B is staged on the merged build but deferred until a mouse is available.
 - **Blocker:** Onboarding E1 permission restoration FAILED November 13. The loss path (taps removed, bounded self-relaunch, suspended fallback) is implemented, fake-validated and twice independently reviewed (no blocker), and passed Part A with no toggles, but is unverified under real revocation. Fresh-install deferred; VoiceOver excluded. Settings dragging remains unresolved.
-- **Next:** `/execute` Wave 3 of the three-finger tap plan (3.1 trigger service, then 3.2 app wiring; serial). Optional any time: check X1 with the probe (about five minutes; `scripts/spikes/three-finger-tap/permission-probe/CHECKLIST.md`). Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
-- **Execution:** [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md) — 7/13 tasks; Waves 1–2 complete (205/205 headless tests); Wave 3 (3.1) ready; external checks X1–X5 open, X1 ready for you. Also open: [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume after Wave 2](sessions/2026-12-06.md#resume-after-wave-2).
+- **Next:** `/execute` Wave 4 of the three-finger tap plan (4.1, the Settings section; then Wave 5 verification). Optional any time: check X1 with the probe (about five minutes; `scripts/spikes/three-finger-tap/permission-probe/CHECKLIST.md`). Later: E1 Part B on the merged build, app-hosted suites, then fast-forward `main`.
+- **Execution:** [Three-finger tap trigger](plans/three-finger-tap-trigger-implementation.md) — 9/13 tasks; Waves 1–3 complete (223/223 headless tests, Debug build OK); Wave 4 (4.1) ready; external checks X1–X5 open, X1 ready for you. Also open: [Permission-loss remediation, revision 2](plans/permission-loss-implementation.md) — 7/7 tasks complete; merged with `main` (app-hosted suites not run); E1 Part B staged on the merged build, not run; onboarding E1 remains FAILED/open. Current handoff: [2026-12-06 Resume after Wave 3](sessions/2026-12-06.md#resume-after-wave-3).
 
 ## Recent
+
+- **2026-12-06 Three-finger tap Wave 3:** The trackpad tap now reaches the ring: a tap opens it in tap-toggle style and a second tap closes it, listener faults go through the same safety path as the other triggers, and a daily tally counts rings closed without an action. 223 headless tests pass and the app builds; there is no Settings checkbox yet.
 
 - **2026-12-06 Three-finger tap Wave 2:** The trackpad listener (listen-only, through the safe tap gate, no fallback) and the onboarding change (a trackpad-only setup counts as configured) are built and tested; 205 headless tests pass. Review caught one bug before commit: touchless gesture events could have turned a swipe into a tap. Still not wired into the app.
 
@@ -26,8 +28,6 @@
 - **2026-12-06 Three-finger tap planned:** You confirmed the six product choices (tap-toggle only, second tap closes, warn on Look up, Settings wording and place, show on Macs without a trackpad, one-week trial). The plan has 13 tasks in 5 waves and five checks that need you or the other Mac. Nothing is built yet.
 
 - **2026-12-06 Merge with main:** The two Macs had diverged (branch Nov 13–15, `main` Nov 18–27). Merged `main` into the branch: kept the permission-safe mouse tap (no silent re-enable, no passive fallback) over main's re-implementation, adopted main's stateless editor preview and coordinate helper, and kept the sidebar profile tree instead of main's profile popup. Ring edits notify synchronously only in Global; App HUDs keep main's path. App and test bundle build; 145/145 headless tests pass; app-hosted suites not run (they launch the app).
-
-- **2026-11-15 E1 Part B prepared:** You authorized one real permission revocation. The staged build, a kill timer that fires with no input, and a short checklist for your own account are ready; the Wave 5 build is running. Not yet run.
 
 ## Progress
 
@@ -39,7 +39,7 @@
 - **HUD Motion v1:** 5/5 waves complete; automated checks and independent review passed, with overall signed-live acceptance from the user.
 - **HUD Opening Styles:** 7/7 tasks complete and signed-live verified on the supported BetterMouse-to-keyboard route. VoiceOver, direct MousePlus mouse triggering and the broad device/geometry performance matrix are deferred before release and remain untested.
 - **App-specific HUDs:** 5/5 implementation waves and signed-live Finder/Global acceptance complete on the supported BetterMouse-to-keyboard route.
-- **Trigger backend:** Keyboard and standard mouse paths work (the mouse trigger button is consumed, not passed to other apps); advanced Logitech HID++ support remains undecided. Trackpad trigger not started.
+- **Trigger backend:** Keyboard and standard mouse paths work (the mouse trigger button is consumed, not passed to other apps); advanced Logitech HID++ support remains undecided. Three-finger trackpad tap in progress (Waves 1–3 of 5).
 - **App HUD inheritance:** complete (from `main`); 11/11 tasks, Atlas and user live acceptance passed on `main` before the merge. [Use Global ring](plans/use-global-ring.md) complete, 4/4 tasks.
 - **Selected plan:** Permission-loss remediation revision 2: 7/7 implementation/verification tasks complete (R0–R6), G1 passed, E1 Part A passed, E1 open. Prior onboarding: 7/7 implementation/remediation tasks complete, E1 FAILED/open. Nine backlog items (one new: sidebar type-select for G).
 
