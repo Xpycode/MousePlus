@@ -5,10 +5,10 @@
 > Task state/evidence is authoritative here; TASKS links here and holds backlog/inbox.
 > Follow the master's `reference/task-state.md` for legacy reconciliation and archival.
 
-**Progress:** 9/13 tasks (Waves 1–3 complete); external acceptance: X1–X5 open (X1 now ready for the user).
+**Progress:** 10/13 tasks (Waves 1–4 complete); external acceptance: X1–X5 open (X1 now ready for the user).
 **Task states:** unchecked = pending / implemented-unverified / blocked (name gate);
 checked = complete with required evidence. Task identity includes this plan path plus ID.
-**Created:** 2026-12-06. **Status:** in progress; Waves 1–3 done 2026-12-06, Wave 4 (4.1) ready.
+**Created:** 2026-12-06. **Status:** in progress; Waves 1–4 done 2026-12-06, Wave 5 (5.1, 5.2) ready.
 
 ## Goal
 
@@ -237,7 +237,7 @@ Settled here so tasks do not reopen them. Each can be overturned by review evide
 
 ### Wave 4 (single task: one view file)
 
-- [ ] **4.1**: Settings section -> `Views/TriggersSettingsView.swift`
+- [x] **4.1**: Settings section -> `Views/TriggersSettingsView.swift`
   - Depends on: 1.3, 1.4, 2.2, 3.2. External gates: wording changes if X1 finds a second
     permission (see Stop/replan).
   - UI changes protocol: similar control is the "Mouse Button Trigger" section
@@ -359,6 +359,18 @@ trigger off, before adding it to that test.
   closed without an action, so X3's number is an upper bound on accidental openings. A replace to
   a non-trackpad source drops the ring from the tally. Data: UserDefaults
   `TrackpadTriggerTally.daily`, 30 days; log category `TrackpadTally` at notice level.
+- Wave 4 schedule repair (coordinator): `TriggerOnboardingGuidance` lived in the view file, so
+  its suite was app-hosted. It moved unchanged to `Utilities/TriggerOnboardingGuidance.swift`;
+  `Utilities/KeyCodeNames.swift` (AppKit/Carbon only, for `TriggerBinding.displayString`) joined
+  the headless package, and `TriggerOnboardingGuidanceTests` (6) became headless. 4.1 also owned
+  a new pure `Utilities/TrackpadTriggerSettingsPresentation.swift` (strings + warning selection)
+  so the section's logic is headless-tested; the view only renders it.
+- 4.1 (for 5.2/5.3/X2): warnings show only while the box is ticked; conflicts are re-read on
+  appear and on every toggle (no polling); the status is read live from
+  `TrackpadTriggerStatus.shared`. Onboarding shows trackpad wording only when the trackpad is the
+  sole configured trigger (the policy lists it last). The flag's save path is the coordinator's
+  `edit([.triggers])`, not headless-testable; X2 checks it live. The could-not-start text names no
+  permission (X1 open).
 - 1.5: the spike's `--self-test` only tests its classifier, so the probe checks its own result
   format (`--self-test`, `--validate`). Its listening path is compiled but has never run.
 
@@ -375,6 +387,7 @@ trigger off, before adding it to that test.
 | Wave 1: 1.1, 1.2, 1.3, 1.4, 1.5 (2026-12-06) | Five parallel fresh-context agents, disjoint files; coordinator owned `Package.swift`, the harness suite list and Git | Each agent ran its suite in an isolated scratch build (1.1: 15/15; 1.2: 24/24 incl. monitor suites; 1.3: 17/17; 1.4: 8/8). Coordinator: `scripts/test-input-safety.sh --all` → 175/175 (145 before + 30 new), rc 0. 1.5: `build.sh` signed with Apple Development; `--self-test` and `--validate` passed; never launched in listening mode. No Xcode app build in this wave (not required; 3.2 and 5.1 build) | `4ab021e` (1.1–1.4), `6a3cb02` (1.5) | Next: Wave 2 (2.1, 2.2). X1 can run now (user, about five minutes, `permission-probe/CHECKLIST.md`) |
 | Wave 2: 2.1, 2.2 (2026-12-06) | Two parallel fresh-context agents, disjoint files; coordinator pre-registered both in `Package.swift` and the harness list, reviewed both diffs and fixed one 2.1 finding (touchless gesture events) with a red-then-green test | Agents in isolated scratch builds (2.1: 14/14 + 19 neighbouring; 2.2: 15/15). Coordinator: `scripts/test-input-safety.sh --all` → 205/205 (175 + 15 monitor + 15 policy, now headless), rc 0. No Xcode app build (3.2 and 5.1 build) | `ac7c8a0` (2.1, 2.2) | Next: Wave 3, 3.1 then 3.2 (serial). X1 still open for the user |
 | Wave 3: 3.1, 3.2 (2026-12-06) | Serial (3.2 consumes 3.1's interface and edits the shared `@main` file): one fresh-context agent each. Coordinator first moved `HUDInvocationOwnership` out of `MousePlusApp.swift` (schedule repair), pre-registered 3.2's files in `Package.swift` and the harness list, and reviewed both diffs (no findings) | Coordinator: after 3.1 `--all` → 218/218; after 3.2 `--all` → 223/223, rc 0; `xcodebuild … -configuration Debug build` rc 0, BUILD SUCCEEDED, no warnings in touched files. Build not launched: intermediate (no Settings control yet), and the staged E1 Part B instance is running | `5333890` (3.1 + ownership move), `4d0b9b6` (3.2) | Next: Wave 4, 4.1 Settings section. X1 still open for the user |
+| Wave 4: 4.1 (2026-12-06) | Single task: one fresh-context agent (Sonnet). Coordinator first moved `TriggerOnboardingGuidance` out of the view (schedule repair), added `KeyCodeNames` to the package, pre-registered the new presentation file and suite, and reviewed the diff (no findings) | Agent: 3 suites 31/31; Debug `xcodebuild` BUILD SUCCEEDED, no warnings in touched files, not launched (intermediate). Coordinator: `scripts/test-input-safety.sh --all` → 239/239 (223 + 6 moved + 10 new) | `4734265` (4.1 + move) | Next: Wave 5, 5.1 and 5.2 (parallel), then 5.3. X1 still open for the user |
 
 ---
 *Keep active while required work or acceptance is incomplete. On completion, archive with execution
